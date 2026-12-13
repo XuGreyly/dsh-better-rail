@@ -1,0 +1,76 @@
+{
+  "name": "dsh-better-rail",
+  "version": "0.2.0",
+  "description": "A collapsible Recent section and customizable Lucide project icons for the DeepSeek Harness sidebar.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "data",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "LICENSE",
+    "CHANGELOG.md",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-api-workspace-controller",
+        "@deepseek-ai/dsh-client-ui-context-menu"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "check": "node --check client.js && node --check index.js",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "sidebar",
+    "recent",
+    "lucide",
+    "icons"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "XuGreyly",
+    "url": "https://github.com/XuGreyly"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/XuGreyly/dsh-better-rail.git"
+  },
+  "homepage": "https://github.com/XuGreyly/dsh-better-rail#readme",
+  "bugs": {
+    "url": "https://github.com/XuGreyly/dsh-better-rail/issues"
+  }
+}

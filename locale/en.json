@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Better rail",
+    "description": "Adds a collapsible Recent section and full Lucide project icons to the sidebar: offline Chinese/English icon search, per-workspace icons and colors, global size and stroke width.",
+    "detail": "docs/DETAIL.md"
+  }
+}

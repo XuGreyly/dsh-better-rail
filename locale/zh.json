@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "侧栏增强",
+    "description": "为侧栏添加可折叠的「最近」对话栏与全量 Lucide 项目图标：离线中英文搜索、按工作区设置图标与颜色、全局尺寸与描边宽度。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

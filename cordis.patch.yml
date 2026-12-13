@@ -1,0 +1,4 @@
+# Insert the plugin row; machine-local state lives in ~/.dsh/dsh-better-rail/config.json.
+- insert:
+    - id: dsh-better-rail
+      name: dsh-better-rail
