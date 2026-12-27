@@ -332,6 +332,9 @@ describe('settings UI and window-drag compatibility', () => {
       assert.ok(classes.some((c) => c.includes('dbr-titlebar')), 'has a draggable title bar');
       assert.ok(classes.some((c) => c.includes('dbr-seg')), 'has compact segmented tabs');
       assert.ok(classes.some((c) => c.includes('dbr-resize-grip')), 'has a resize grip');
+      for (const edge of ['dbr-rz-n', 'dbr-rz-s', 'dbr-rz-e', 'dbr-rz-w']) {
+        assert.ok(classes.some((c) => c.split(/\s+/).includes(edge)), `has ${edge} resize handle`);
+      }
       assert.equal(classes.some((c) => c.split(/\s+/).includes('dbr-sidenav')), false, 'no side navigation rail');
 
       // Switching to the project tab also renders cleanly.
@@ -351,6 +354,10 @@ describe('settings UI and window-drag compatibility', () => {
     const css = src('styles.js');
     assert.ok(css.includes('-webkit-app-region: no-drag'));
     assert.ok(!css.includes('dbr-backdrop'));
+    const settingsCode = src('settings.js');
+    assert.ok(settingsCode.includes('"ns-resize"'), 'supports vertical edge resize');
+    assert.ok(settingsCode.includes('"ew-resize"'), 'supports horizontal edge resize');
+    assert.ok(settingsCode.includes('localStorage'), 'persists fixed panel bounds');
 
     const dict = JSON.parse(src('dict.json'));
     const keys = new Set();

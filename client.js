@@ -494,15 +494,28 @@ return `
   outline-offset: -2px;
 }
 
-.dbr-resize-grip {
+.dbr-rz {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 20px;
-  height: 20px;
-  cursor: nwse-resize;
+  z-index: 6;
   touch-action: none;
   -webkit-app-region: no-drag;
+  user-select: none;
+}
+
+.dbr-rz-n { top: 0; left: 14px; right: 14px; height: 5px; }
+.dbr-rz-s { bottom: 0; left: 14px; right: 14px; height: 6px; }
+.dbr-rz-e { right: 0; top: 14px; bottom: 14px; width: 5px; }
+.dbr-rz-w { left: 0; top: 14px; bottom: 14px; width: 5px; }
+.dbr-rz-ne { top: 0; right: 0; width: 14px; height: 14px; z-index: 7; }
+.dbr-rz-nw { top: 0; left: 0; width: 14px; height: 14px; z-index: 7; }
+.dbr-rz-sw { bottom: 0; left: 0; width: 14px; height: 14px; z-index: 7; }
+
+.dbr-resize-grip {
+  bottom: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  z-index: 8;
   background:
     linear-gradient(
       135deg,
@@ -511,10 +524,16 @@ return `
       transparent 62% 74%,
       var(--dsw-alias-border-l3) 74% 81%,
       transparent 81%
-    );
+  );
 }
 
 @media (hover: hover) {
+  .dbr-rz-n:hover,
+  .dbr-rz-s:hover,
+  .dbr-rz-w:hover,
+  .dbr-rz-e:hover {
+    background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 28%, transparent);
+  }
   .dbr-resize-grip:hover {
     background:
       linear-gradient(
@@ -1327,7 +1346,7 @@ return `
     "panel.dragHint": "按住此处拖动面板；双击恢复默认位置",
     "panel.resetPosition": "恢复到默认位置（双击标题栏也可以）",
     "panel.centerShort": "复位",
-    "panel.resizeHint": "拖动调整面板大小，双击恢复默认尺寸",
+    "panel.resizeHint": "拖动上下左右边缘或右下角调整大小，双击右下角恢复默认尺寸",
     "tab.project": "项目图标",
     "tab.recent": "最近栏",
     "project.selector": "选择工作区",
@@ -1402,7 +1421,7 @@ return `
     "panel.dragHint": "Drag here to move the panel; double-click to reset position",
     "panel.resetPosition": "Reset position (or double-click the title bar)",
     "panel.centerShort": "Reset",
-    "panel.resizeHint": "Drag to resize the panel; double-click to reset size",
+    "panel.resizeHint": "Drag any edge or the bottom-right corner to resize; double-click the corner to reset",
     "tab.project": "Project icons",
     "tab.recent": "Recent",
     "project.selector": "Choose a workspace",
@@ -4211,46 +4230,56 @@ function (ctx, shared, React) {
     };
   }
 
+  const DEFAULT_PANEL_SIZE = { width: 480, height: 640 };
+  const MIN_PANEL_SIZE = { width: 340, height: 300 };
+  const BOUNDS_KEY = "dbr-panel-bounds-v1";
+
+  function readSavedBounds() {
+    try {
+      const raw = window.localStorage.getItem(BOUNDS_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      const pos = parsed.pos && Number.isFinite(parsed.pos.x) && Number.isFinite(parsed.pos.y)
+        ? { x: parsed.pos.x, y: parsed.pos.y }
+        : null;
+      const size = parsed.size && Number.isFinite(parsed.size.width) && Number.isFinite(parsed.size.height)
+        ? { width: parsed.size.width, height: parsed.size.height }
+        : null;
+      return pos || size ? { pos, size } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeSavedBounds(pos, size) {
+    try {
+      window.localStorage.setItem(BOUNDS_KEY, JSON.stringify({ pos, size }));
+    } catch {
+      /* storage unavailable: in-session position still applies */
+    }
+  }
+
   /**
-   * Default placement: horizontally hug the sidebar's right edge; vertically
-   * align with the invocation point (`anchor.y`). When the invocation is low
-   * on the screen, shorten the panel height to fit the remaining space instead
-   * of pushing its top far above where the user clicked.
+   * Fixed default placement beside the sidebar: right edge + 8px, top at 18%
+   * of viewport height (below the OS caption strip) and height ~62% of the
+   * viewport, matching the arranged layout. Never tied to the click position.
    */
-  function computePlacement(preferredSize, anchor) {
+  function computeDefaultBounds() {
     const margin = 12;
     const minTop = captionInset() + margin;
     const vw = window.innerWidth || 1200;
     const vh = window.innerHeight || 800;
     const sidebar = findSidebarRect();
-
-    let left = sidebar
+    const left = sidebar
       ? Math.round(sidebar.right + 8)
-      : (anchor && Number.isFinite(anchor.x) ? Math.round(anchor.x + 8) : Math.round((vw - preferredSize.width) / 2));
-
-    let top = minTop;
-    let height = preferredSize.height;
-    if (anchor && Number.isFinite(anchor.y)) {
-      const desired = Math.max(minTop, Math.round(anchor.y));
-      const maxBottom = vh - margin;
-      if (maxBottom - desired >= MIN_PANEL_SIZE.height) {
-        top = desired;
-        height = Math.min(preferredSize.height, maxBottom - desired);
-      } else {
-        top = Math.max(minTop, Math.round(maxBottom - MIN_PANEL_SIZE.height));
-        height = Math.min(preferredSize.height, maxBottom - top);
-      }
-    } else if (sidebar) {
-      top = Math.min(minTop, Math.max(minTop, vh - height - margin));
-    }
-
-    const width = preferredSize.width;
-    const pos = clampPosition(left, top, width, height);
-    return { pos, size: { width, height } };
+      : Math.round((vw - DEFAULT_PANEL_SIZE.width) / 2);
+    const top = Math.max(minTop, Math.round(vh * 0.18));
+    const maxH = Math.max(MIN_PANEL_SIZE.height, vh - margin - top);
+    const height = Math.min(Math.max(MIN_PANEL_SIZE.height, Math.round(vh * 0.62)), maxH);
+    const size = clampSize(DEFAULT_PANEL_SIZE.width, height, left);
+    return { pos: clampPosition(left, top, size.width, size.height), size };
   }
-
-  const DEFAULT_PANEL_SIZE = { width: 460, height: 560 };
-  const MIN_PANEL_SIZE = { width: 340, height: 300 };
 
   /**
    * Non-modal floating settings panel:
@@ -4278,21 +4307,21 @@ function (ctx, shared, React) {
     const anchorX = dialog.anchor ? dialog.anchor.x : null;
     const anchorY = dialog.anchor ? dialog.anchor.y : null;
 
-    // Initial placement runs once per open transition — not on tab switches.
+    // Initial placement runs once per open transition — not on tab switches
+    // and not tied to where it was invoked. Reuses the user's last fixed
+    // bounds (persisted in localStorage); first open uses the default dock.
     React.useLayoutEffect(() => {
       if (dialog.open && !wasOpenRef.current) {
-        const anchor = anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null;
-        const base = dialog.size || DEFAULT_PANEL_SIZE;
-        const initLeft = Math.max(12, window.innerWidth - base.width - 12);
-        let nextSize = clampSize(base.width, base.height, initLeft);
-        let nextPos;
-        if (dialog.pos) {
-          nextPos = clampPosition(dialog.pos.x, dialog.pos.y, nextSize.width, nextSize.height);
-        } else {
-          const placed = computePlacement(nextSize, anchor);
-          nextPos = placed.pos;
-          nextSize = placed.size;
-        }
+        const defaults = computeDefaultBounds();
+        const saved = readSavedBounds();
+        const baseSize = dialog.size || (saved && saved.size) || defaults.size;
+        const baseLeft = (saved && saved.pos) ? saved.pos.x : defaults.pos.left;
+        const nextSize = clampSize(baseSize.width, baseSize.height, baseLeft);
+        const nextPos = dialog.pos
+          ? clampPosition(dialog.pos.x, dialog.pos.y, nextSize.width, nextSize.height)
+          : ((saved && saved.pos)
+            ? clampPosition(saved.pos.x, saved.pos.y, nextSize.width, nextSize.height)
+            : defaults.pos);
         sizeRef.current = nextSize;
         setSize(nextSize);
         positionRef.current = nextPos;
@@ -4331,6 +4360,9 @@ function (ctx, shared, React) {
         workspaceId: dialog.workspaceId || null,
         modeless: true,
       });
+      // Keep the store's position/size in sync with restored fixed bounds.
+      shared.setDialogSize(sizeRef.current);
+      shared.setDialogPos({ x: positionRef.current.left, y: positionRef.current.top });
       const timer = window.setTimeout(() => {
         if (panelRef.current) panelRef.current.focus({ preventScroll: true });
       }, 0);
@@ -4400,6 +4432,7 @@ function (ctx, shared, React) {
         if (wasDragging) {
           const current = positionRef.current;
           shared.setDialogPos({ x: current.left, y: current.top });
+          writeSavedBounds({ x: current.left, y: current.top }, sizeRef.current);
         }
       };
       window.addEventListener("pointermove", onMove);
@@ -4407,7 +4440,18 @@ function (ctx, shared, React) {
       window.addEventListener("pointercancel", onEnd);
     };
 
-    const onResizeStart = (event) => {
+    const CURSORS = {
+      n: "ns-resize",
+      s: "ns-resize",
+      e: "ew-resize",
+      w: "ew-resize",
+      se: "nwse-resize",
+      nw: "nwse-resize",
+      ne: "nesw-resize",
+      sw: "nesw-resize",
+    };
+
+    const onResizeStart = (mode, cursor, event) => {
       if (event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
@@ -4417,19 +4461,50 @@ function (ctx, shared, React) {
         width: sizeRef.current.width,
         height: sizeRef.current.height,
         left: positionRef.current.left,
+        top: positionRef.current.top,
       };
       document.body.style.userSelect = "none";
-      document.body.style.cursor = "nwse-resize";
+      document.body.style.cursor = cursor;
       setDragging(true);
 
       const onMove = (moveEvent) => {
-        const nextSize = clampSize(
-          start.width + (moveEvent.clientX - start.startX),
-          start.height + (moveEvent.clientY - start.startY),
-          start.left,
-        );
+        const dx = moveEvent.clientX - start.startX;
+        const dy = moveEvent.clientY - start.startY;
+        const margin = 12;
+        const minTop = captionInset() + margin;
+        const vw = window.innerWidth || 1200;
+        const vh = window.innerHeight || 800;
+        const minW = Math.min(MIN_PANEL_SIZE.width, vw - margin * 2);
+        const minH = Math.min(MIN_PANEL_SIZE.height, vh - minTop - margin);
+        const right = start.left + start.width;
+        const bottom = start.top + start.height;
+
+        let nextW = start.width;
+        let nextH = start.height;
+        let nextLeft = start.left;
+        let nextTop = start.top;
+
+        if (mode.includes("e")) {
+          nextW = Math.max(minW, Math.min(Math.min(760, vw - start.left - margin), start.width + dx));
+        }
+        if (mode.includes("w")) {
+          nextLeft = Math.max(margin, Math.min(right - minW, start.left + dx));
+          nextW = right - nextLeft;
+        }
+        if (mode.includes("s")) {
+          nextH = Math.max(minH, Math.min(vh - start.top - margin, start.height + dy));
+        }
+        if (mode.includes("n")) {
+          nextTop = Math.max(minTop, Math.min(bottom - minH, start.top + dy));
+          nextH = bottom - nextTop;
+        }
+
+        const nextSize = { width: Math.round(nextW), height: Math.round(nextH) };
+        const nextPos = { left: Math.round(nextLeft), top: Math.round(nextTop) };
         sizeRef.current = nextSize;
         setSize(nextSize);
+        positionRef.current = nextPos;
+        setPosition(nextPos);
       };
       const onEnd = () => {
         window.removeEventListener("pointermove", onMove);
@@ -4439,6 +4514,9 @@ function (ctx, shared, React) {
         document.body.style.cursor = "";
         setDragging(false);
         shared.setDialogSize(sizeRef.current);
+        const p = positionRef.current;
+        shared.setDialogPos({ x: p.left, y: p.top });
+        writeSavedBounds({ x: p.left, y: p.top }, sizeRef.current);
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onEnd);
@@ -4446,14 +4524,30 @@ function (ctx, shared, React) {
     };
 
     const resetPosition = () => {
-      const curAnchor = dialog.anchor ? { x: dialog.anchor.x, y: dialog.anchor.y } : null;
-      const placed = computePlacement(sizeRef.current, curAnchor);
-      positionRef.current = placed.pos;
-      setPosition(placed.pos);
-      sizeRef.current = placed.size;
-      setSize(placed.size);
-      shared.setDialogPos(null);
+      const defaults = computeDefaultBounds();
+      positionRef.current = defaults.pos;
+      setPosition(defaults.pos);
+      sizeRef.current = defaults.size;
+      setSize(defaults.size);
+      shared.setDialogSize(defaults.size);
+      shared.setDialogPos({ x: defaults.pos.left, y: defaults.pos.top });
+      writeSavedBounds({ x: defaults.pos.left, y: defaults.pos.top }, defaults.size);
     };
+
+    const edgeHandles = ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map((mode) => h("div", {
+      key: `rz-${mode}`,
+      className: mode === "se" ? "dbr-rz dbr-rz-se dbr-resize-grip" : `dbr-rz dbr-rz-${mode}`,
+      style: { cursor: CURSORS[mode] },
+      title: shared.t("panel.resizeHint"),
+      onPointerDown: (event) => onResizeStart(mode, CURSORS[mode], event),
+      onDoubleClick: mode === "se" ? () => {
+        const defaults = computeDefaultBounds();
+        sizeRef.current = defaults.size;
+        setSize(defaults.size);
+        shared.setDialogSize(defaults.size);
+        writeSavedBounds({ x: positionRef.current.left, y: positionRef.current.top }, defaults.size);
+      } : undefined,
+    }));
 
     return h(
       "div",
@@ -4531,17 +4625,7 @@ function (ctx, shared, React) {
           onWorkspaceChange: shared.setDialogWorkspace,
         }),
       ),
-      h("div", {
-        className: "dbr-resize-grip",
-        title: shared.t("panel.resizeHint"),
-        onPointerDown: onResizeStart,
-        onDoubleClick: () => {
-          const nextSize = clampSize(DEFAULT_PANEL_SIZE.width, DEFAULT_PANEL_SIZE.height, positionRef.current.left);
-          sizeRef.current = nextSize;
-          setSize(nextSize);
-          shared.setDialogSize(nextSize);
-        },
-      }),
+      edgeHandles,
     );
   }
 
