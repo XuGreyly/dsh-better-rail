@@ -1064,6 +1064,13 @@ return `
   display: none !important;
 }
 
+/* Native rows: the icon sits beside the folder cell as a sibling, and the
+   cell itself is hidden. Theme plugins such as dsh-claude-style already hide
+   the cell with display:none, which used to hide an icon mounted inside it. */
+[data-dbr-folder-host="sibling"] {
+  display: none !important;
+}
+
 .dbr-workspace-icon {
   display: inline-flex;
   align-items: center;

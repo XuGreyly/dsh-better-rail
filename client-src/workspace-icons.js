@@ -48,6 +48,41 @@ function (ctx, shared, React) {
     if (existing) existing.remove();
   }
 
+  /** Remove icons we mounted directly in the row (native rows, any theme). */
+  function clearRowIcons(row) {
+    if (!row || !row.querySelectorAll) return;
+    for (const node of row.querySelectorAll(`:scope > .${ICON_CLASS}`)) node.remove();
+  }
+
+  function clearPainted(row, host) {
+    if (host) clearHost(host);
+    clearRowIcons(row);
+  }
+
+  /**
+   * Mount the icon for a native DSH row as a sibling of the folder cell.
+   *
+   * Theme plugins restyle the host sidebar and may hide that cell entirely
+   * (dsh-claude-style sets `display:none` on the row-folder part). An icon
+   * placed inside the cell disappears with it, so native rows carry the icon
+   * as the cell's previous sibling instead, and our stylesheet hides the
+   * native cell through HOST_ATTR="sibling".
+   */
+  function nativeIconNode(row) {
+    return row.querySelector(`:scope > .${ICON_CLASS}`);
+  }
+
+  function mountNativeIcon(row, host) {
+    let node = nativeIconNode(row);
+    if (!node) {
+      node = document.createElement("span");
+      node.className = ICON_CLASS;
+      if (host.parentElement) host.parentElement.insertBefore(node, host);
+      else row.appendChild(node);
+    }
+    return node;
+  }
+
   function paintHost(row, config) {
     const workspaceId = (row.getAttribute("data-row-key") || "").slice("workspace:".length);
     if (!workspaceId) return;
@@ -56,14 +91,25 @@ function (ctx, shared, React) {
     const host = found.node;
     const icon = iconFor(workspaceId, config, found.foreign);
     if (!icon) {
-      if (host.hasAttribute(HOST_ATTR) || host.hasAttribute(COLOR_ATTR)) clearHost(host);
+      if (
+        host.hasAttribute(HOST_ATTR)
+        || host.hasAttribute(COLOR_ATTR)
+        || host.hasAttribute(SIG_ATTR)
+        || nativeIconNode(row)
+      ) {
+        clearPainted(row, host);
+      }
       return;
     }
+    const signature = icon.name
+      ? `${icon.name}|${icon.color}|${config.projectIcon.size}|${config.projectIcon.strokeWidth}`
+      : `color-only|${icon.color}`;
+
     if (!icon.name && icon.color) {
       // Keep the native glyph visible and tint its color only.
-      const signature = `color-only|${icon.color}`;
       if (host.getAttribute(SIG_ATTR) === signature && host.hasAttribute(COLOR_ATTR)) return;
       host.removeAttribute(HOST_ATTR);
+      clearRowIcons(row);
       const existingIcon = host.querySelector(":scope > ." + ICON_CLASS);
       if (existingIcon) existingIcon.remove();
       host.setAttribute(COLOR_ATTR, "1");
@@ -72,29 +118,53 @@ function (ctx, shared, React) {
       host.style.color = icon.color;
       return;
     }
-    const size = config.projectIcon.size;
-    const strokeWidth = config.projectIcon.strokeWidth;
-    const signature = `${icon.name}|${icon.color}|${size}|${strokeWidth}`;
-    const existing = host.querySelector(":scope > ." + ICON_CLASS);
-    if (existing && host.getAttribute(SIG_ATTR) === signature) return;
+
+    let node;
+    if (found.foreign) {
+      node = host.querySelector(":scope > ." + ICON_CLASS);
+      if (node && node.getAttribute(SIG_ATTR) === signature) return;
+    } else {
+      node = nativeIconNode(row);
+      if (node && node.getAttribute(SIG_ATTR) === signature) {
+        host.removeAttribute(COLOR_ATTR);
+        host.style.removeProperty("color");
+        host.setAttribute(HOST_ATTR, "sibling");
+        return;
+      }
+    }
+
     const body = shared.iconBody(icon.name);
     if (!body) {
       shared.ensureBodies([icon.name]);
       return;
     }
+    const svg = shared.createSvgElement(
+      body,
+      config.projectIcon.size,
+      config.projectIcon.strokeWidth,
+      icon.color,
+    );
+    if (!svg) return;
+
+    // Drop any stale copy from a previous mode or icon before reusing the node.
+    for (const stale of row.querySelectorAll(`.${ICON_CLASS}`)) {
+      if (stale !== node) stale.remove();
+    }
     host.removeAttribute(COLOR_ATTR);
     host.style.removeProperty("color");
-    const svg = shared.createSvgElement(body, size, strokeWidth, icon.color);
-    if (!svg) return;
-    host.setAttribute(HOST_ATTR, "1");
-    host.setAttribute(SIG_ATTR, signature);
-    host.setAttribute(TEXT_ATTR, `${icon.name}|${icon.color}`);
-    let node = existing;
-    if (!node) {
-      node = document.createElement("span");
-      node.className = ICON_CLASS;
-      host.appendChild(node);
+    if (found.foreign) {
+      host.setAttribute(HOST_ATTR, "1");
+      if (!node) {
+        node = document.createElement("span");
+        node.className = ICON_CLASS;
+        host.appendChild(node);
+      }
+    } else {
+      host.setAttribute(HOST_ATTR, "sibling");
+      node = mountNativeIcon(row, host);
     }
+    node.setAttribute(SIG_ATTR, signature);
+    node.setAttribute(TEXT_ATTR, `${icon.name}|${icon.color}`);
     node.replaceChildren(svg);
   }
 
@@ -164,6 +234,7 @@ function (ctx, shared, React) {
       }
       const hosts = document.querySelectorAll(`[${HOST_ATTR}], [${COLOR_ATTR}]`);
       for (const host of hosts) clearHost(host);
+      for (const node of document.querySelectorAll(`.${ICON_CLASS}`)) node.remove();
     };
   }
 

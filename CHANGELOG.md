@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — 2026-12-27
+
+Workspace-row icons now stay visible alongside theme plugins that hide the host's native folder cell.
+
+- **Theme compatibility.** `dsh-claude-style` sets `display:none` on the sidebar tree's native folder cell, which also hid the Lucide icon mounted inside it. On native DSH rows the icon is now mounted beside that cell (as its previous sibling) and the cell itself is hidden by our own stylesheet, so it no longer depends on the host's visibility rules. `dsh-better-workspace` rows keep their in-cell behavior.
+
 ## 0.2.0 — 2026-12-13
 
 DSH 0.3 compatibility plus the icon-appearance work from `agy-better-rail`.
