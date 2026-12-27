@@ -14,8 +14,8 @@ function (ctx, shared, React) {
   ];
 
   const NAV_ITEMS = [
-    { id: "project", icon: "palette", labelKey: "tab.project", descKey: "project.paneDesc" },
-    { id: "recent", icon: "clock", labelKey: "tab.recent", descKey: "recent.paneDesc" },
+    { id: "project", icon: "palette", labelKey: "tab.project" },
+    { id: "recent", icon: "clock", labelKey: "tab.recent" },
   ];
 
   function Switch(props) {
@@ -228,26 +228,25 @@ function (ctx, shared, React) {
     );
   }
 
-  function NavList(props) {
+  /** Compact segmented switch at the top of the panel (no side rail). */
+  function SegmentedTabs(props) {
     return h(
-      "nav",
-      { className: "dbr-sidenav", "aria-label": shared.t("panel.title") },
+      "div",
+      { className: "dbr-seg", role: "tablist", "aria-label": shared.t("panel.title") },
       NAV_ITEMS.map((item) => h(
         "button",
         {
           key: item.id,
           type: "button",
-          className: "dbr-nav-item",
+          role: "tab",
+          className: "dbr-seg-btn",
           "data-active": props.tab === item.id ? "true" : "false",
-          "aria-current": props.tab === item.id ? "page" : undefined,
+          "aria-selected": props.tab === item.id ? "true" : "false",
           onClick: () => props.onChange(item.id),
         },
-        h(shared.IconGlyph, { name: item.icon, size: 15, strokeWidth: 2 }),
-        h("span", { className: "dbr-nav-label" }, shared.t(item.labelKey)),
+        h(shared.IconGlyph, { name: item.icon, size: 14, strokeWidth: 2 }),
+        h("span", null, shared.t(item.labelKey)),
       )),
-      props.footer
-        ? h("div", { className: "dbr-sidenav-foot" }, props.footer)
-        : null,
     );
   }
 
@@ -749,7 +748,6 @@ function (ctx, shared, React) {
     React.useEffect(() => {
       shared.reportClient("settings-render", { tab });
     }, [tab]);
-    const activeItem = NAV_ITEMS.find((item) => item.id === tab) || NAV_ITEMS[0];
     return h(
       "div",
       { className: "dbr-page" },
@@ -758,27 +756,17 @@ function (ctx, shared, React) {
         { className: "dbr-page-inner" },
         h("h2", { className: "dbr-page-title" }, shared.t("panel.title")),
         h("p", { className: "dbr-page-subtitle" }, shared.t("panel.subtitle")),
+        h("div", null, h(SegmentedTabs, { tab, onChange: setTab })),
         rail.error ? h("div", { className: "dbr-error" }, rail.error) : null,
         h(
           "div",
-          { className: "dbr-shell dbr-shell-embedded" },
-          h(NavList, { tab, onChange: setTab }),
-          h(
-            "div",
-            { className: "dbr-pane" },
-            h(
-              "div",
-              { className: "dbr-pane-head" },
-              h("div", { className: "dbr-pane-title" }, shared.t(activeItem.labelKey)),
-              h("div", { className: "dbr-pane-desc" }, shared.t(activeItem.descKey)),
-            ),
-            h(PaneContent, {
-              tab,
-              useWorkspaces: props.useWorkspaces,
-              workspaceId: null,
-              onWorkspaceChange: null,
-            }),
-          ),
+          { className: "dbr-pane" },
+          h(PaneContent, {
+            tab,
+            useWorkspaces: props.useWorkspaces,
+            workspaceId: null,
+            onWorkspaceChange: null,
+          }),
         ),
       ),
     );
@@ -812,6 +800,34 @@ function (ctx, shared, React) {
     return 0;
   }
 
+  /**
+   * Sidebar rectangle used for default placement. DSH's own stable markers
+   * (`data-sidebar-scrollport`, `data-sidebar-workspace-header`) are matched
+   * first, then the outermost ancestor whose right edge aligns with them is
+   * taken as the sidebar column.
+   */
+  function findSidebarRect() {
+    try {
+      if (typeof document === "undefined") return null;
+      const marker = document.querySelector("[data-sidebar-scrollport]")
+        || document.querySelector("[data-sidebar-workspace-header]");
+      if (!marker) return null;
+      let node = marker;
+      let rect = node.getBoundingClientRect();
+      const maxWidth = (window.innerWidth || 1200) * 0.75;
+      while (node.parentElement) {
+        const parentRect = node.parentElement.getBoundingClientRect();
+        if (parentRect.width < rect.width || parentRect.width > maxWidth) break;
+        if (Math.abs(parentRect.right - rect.right) > 2) break;
+        node = node.parentElement;
+        rect = parentRect;
+      }
+      return rect.width >= 40 && rect.height > 40 ? rect : null;
+    } catch {
+      return null;
+    }
+  }
+
   function clampPosition(x, y, width, height) {
     const margin = 12;
     const minTop = captionInset() + margin;
@@ -825,24 +841,50 @@ function (ctx, shared, React) {
     };
   }
 
-  function computeDefaultPosition(anchor, width, height) {
+  function clampSize(width, height, left) {
     const margin = 12;
     const vw = window.innerWidth || 1200;
-    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
-      return clampPosition(anchor.x, anchor.y + 6, width, height);
+    const vh = window.innerHeight || 800;
+    const maxW = Math.max(240, Math.min(760, vw - left - margin));
+    const minW = Math.min(MIN_PANEL_SIZE.width, maxW);
+    const maxH = Math.max(220, vh - captionInset() - 2 * margin);
+    const minH = Math.min(MIN_PANEL_SIZE.height, maxH);
+    return {
+      width: Math.round(Math.max(minW, Math.min(maxW, width))),
+      height: Math.round(Math.max(minH, Math.min(maxH, height))),
+    };
+  }
+
+  function computeDefaultPosition(size, anchor) {
+    const width = size.width;
+    const height = size.height;
+    const sidebar = findSidebarRect();
+    if (sidebar) {
+      const top = captionInset() + 10;
+      return clampPosition(Math.round(sidebar.right + 8), top, width, height);
     }
+    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
+      return clampPosition(Math.round(anchor.x + 8), Math.round(anchor.y), width, height);
+    }
+    const margin = 12;
     const minTop = captionInset() + margin;
+    const vw = window.innerWidth || 1200;
     const vh = window.innerHeight || 800;
     const left = Math.round((vw - width) / 2);
     const top = Math.max(minTop, Math.round((vh - height) / 2));
     return clampPosition(left, top, width, height);
   }
 
+  const DEFAULT_PANEL_SIZE = { width: 460, height: 560 };
+  const MIN_PANEL_SIZE = { width: 340, height: 300 };
+
   /**
    * Non-modal floating settings panel:
    * - no full-window backdrop, so the OS caption strip and the sidebar stay
    *   interactive while settings are open;
-   * - draggable by its title bar, clamped below the window's caption strip;
+   * - default placement hugs the right edge of the sidebar;
+   * - draggable by its title bar and resizable from the bottom-right corner;
+   * - switching tabs, window zoom and content resize never reset a moved panel;
    * - Escape or the close button dismisses it; the Recent gear toggles it.
    */
   function DialogOverlay(props) {
@@ -853,43 +895,55 @@ function (ctx, shared, React) {
     const [position, setPosition] = React.useState({ left: 0, top: 0 });
     const positionRef = React.useRef(position);
     positionRef.current = position;
+    const [size, setSize] = React.useState(DEFAULT_PANEL_SIZE);
+    const sizeRef = React.useRef(size);
+    sizeRef.current = size;
     const [dragging, setDragging] = React.useState(false);
+    const wasOpenRef = React.useRef(false);
 
     const anchorX = dialog.anchor ? dialog.anchor.x : null;
     const anchorY = dialog.anchor ? dialog.anchor.y : null;
-    const savedX = dialog.pos ? dialog.pos.x : null;
-    const savedY = dialog.pos ? dialog.pos.y : null;
 
+    // Initial placement runs once per open transition — not on tab switches.
     React.useLayoutEffect(() => {
-      if (!dialog.open) return;
-      const place = () => {
-        const el = panelRef.current;
-        const rect = el ? el.getBoundingClientRect() : null;
-        const width = rect && rect.width > 0 ? rect.width : 640;
-        const height = rect && rect.height > 0 ? rect.height : 560;
-        const next = savedX !== null && savedY !== null
-          ? clampPosition(savedX, savedY, width, height)
-          : computeDefaultPosition(
-            anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
-            width,
-            height,
-          );
-        setPosition((prev) => (prev.left === next.left && prev.top === next.top ? prev : next));
-      };
-      place();
-      const raf = window.requestAnimationFrame(place);
-      window.addEventListener("resize", place);
-      let observer = null;
-      if (panelRef.current && typeof window.ResizeObserver === "function") {
-        observer = new window.ResizeObserver(place);
-        observer.observe(panelRef.current);
+      if (dialog.open && !wasOpenRef.current) {
+        const anchor = anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null;
+        const base = dialog.size || DEFAULT_PANEL_SIZE;
+        const initLeft = Math.max(12, window.innerWidth - base.width - 12);
+        const nextSize = clampSize(base.width, base.height, initLeft);
+        const nextPos = dialog.pos
+          ? clampPosition(dialog.pos.x, dialog.pos.y, nextSize.width, nextSize.height)
+          : computeDefaultPosition(nextSize, anchor);
+        sizeRef.current = nextSize;
+        setSize(nextSize);
+        positionRef.current = nextPos;
+        setPosition(nextPos);
       }
-      return () => {
-        window.cancelAnimationFrame(raf);
-        window.removeEventListener("resize", place);
-        if (observer) observer.disconnect();
+      wasOpenRef.current = dialog.open;
+    }, [dialog.open]);
+
+    // Window resize / zoom: keep current position and size, only clamp into view.
+    React.useEffect(() => {
+      if (!dialog.open) return;
+      const reclamp = () => {
+        const cur = positionRef.current;
+        const sz = sizeRef.current;
+        const nextSize = clampSize(sz.width, sz.height, cur.left);
+        const nextPos = clampPosition(cur.left, cur.top, nextSize.width, nextSize.height);
+        if (nextSize.width !== sz.width || nextSize.height !== sz.height) {
+          sizeRef.current = nextSize;
+          setSize(nextSize);
+        }
+        if (nextPos.left !== cur.left || nextPos.top !== cur.top) {
+          positionRef.current = nextPos;
+          setPosition(nextPos);
+        }
       };
-    }, [dialog.open, dialog.tab, anchorX, anchorY, savedX, savedY]);
+      window.addEventListener("resize", reclamp);
+      return () => {
+        window.removeEventListener("resize", reclamp);
+      };
+    }, [dialog.open]);
 
     React.useEffect(() => {
       if (!dialog.open) return;
@@ -974,22 +1028,50 @@ function (ctx, shared, React) {
       window.addEventListener("pointercancel", onEnd);
     };
 
-    const resetPosition = () => {
-      const el = panelRef.current;
-      const rect = el ? el.getBoundingClientRect() : null;
-      const width = rect && rect.width > 0 ? rect.width : 640;
-      const height = rect && rect.height > 0 ? rect.height : 560;
-      const next = computeDefaultPosition(
-        anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
-        width,
-        height,
-      );
-      if (savedX !== null || savedY !== null) shared.setDialogPos(null);
-      positionRef.current = next;
-      setPosition(next);
+    const onResizeStart = (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const start = {
+        startX: event.clientX,
+        startY: event.clientY,
+        width: sizeRef.current.width,
+        height: sizeRef.current.height,
+        left: positionRef.current.left,
+      };
+      document.body.style.userSelect = "none";
+      document.body.style.cursor = "nwse-resize";
+      setDragging(true);
+
+      const onMove = (moveEvent) => {
+        const nextSize = clampSize(
+          start.width + (moveEvent.clientX - start.startX),
+          start.height + (moveEvent.clientY - start.startY),
+          start.left,
+        );
+        sizeRef.current = nextSize;
+        setSize(nextSize);
+      };
+      const onEnd = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onEnd);
+        window.removeEventListener("pointercancel", onEnd);
+        document.body.style.userSelect = "";
+        document.body.style.cursor = "";
+        setDragging(false);
+        shared.setDialogSize(sizeRef.current);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onEnd);
+      window.addEventListener("pointercancel", onEnd);
     };
 
-    const activeItem = NAV_ITEMS.find((item) => item.id === dialog.tab) || NAV_ITEMS[0];
+    const resetPosition = () => {
+      const next = computeDefaultPosition(sizeRef.current, null);
+      positionRef.current = next;
+      setPosition(next);
+      shared.setDialogPos(null);
+    };
 
     return h(
       "div",
@@ -1002,7 +1084,12 @@ function (ctx, shared, React) {
         tabIndex: -1,
         ref: panelRef,
         "data-dsh-plugin": "better-rail",
-        style: { left: `${position.left}px`, top: `${position.top}px` },
+        style: {
+          left: `${position.left}px`,
+          top: `${position.top}px`,
+          width: `${size.width}px`,
+          height: `${size.height}px`,
+        },
       },
       h(
         "div",
@@ -1043,32 +1130,36 @@ function (ctx, shared, React) {
       ),
       h(
         "div",
-        { className: "dbr-float-body" },
-        h(NavList, {
+        { className: "dbr-seg-bar" },
+        h(SegmentedTabs, {
           tab: dialog.tab,
           onChange: (tab) => {
             if (tab !== dialog.tab) shared.setDialogTab(tab);
           },
-          footer: shared.t("panel.modelessHint"),
         }),
-        h(
-          "div",
-          { className: "dbr-pane dbr-pane-scroll" },
-          h(
-            "div",
-            { className: "dbr-pane-head" },
-            h("div", { className: "dbr-pane-title" }, shared.t(activeItem.labelKey)),
-            h("div", { className: "dbr-pane-desc" }, shared.t(activeItem.descKey)),
-          ),
-          rail.error ? h("div", { className: "dbr-error" }, rail.error) : null,
-          h(PaneContent, {
-            tab: dialog.tab,
-            useWorkspaces: props.useWorkspaces,
-            workspaceId: dialog.workspaceId,
-            onWorkspaceChange: shared.setDialogWorkspace,
-          }),
-        ),
       ),
+      h(
+        "div",
+        { className: "dbr-pane dbr-pane-scroll" },
+        rail.error ? h("div", { className: "dbr-error" }, rail.error) : null,
+        h(PaneContent, {
+          tab: dialog.tab,
+          useWorkspaces: props.useWorkspaces,
+          workspaceId: dialog.workspaceId,
+          onWorkspaceChange: shared.setDialogWorkspace,
+        }),
+      ),
+      h("div", {
+        className: "dbr-resize-grip",
+        title: shared.t("panel.resizeHint"),
+        onPointerDown: onResizeStart,
+        onDoubleClick: () => {
+          const nextSize = clampSize(DEFAULT_PANEL_SIZE.width, DEFAULT_PANEL_SIZE.height, positionRef.current.left);
+          sizeRef.current = nextSize;
+          setSize(nextSize);
+          shared.setDialogSize(nextSize);
+        },
+      }),
     );
   }
 

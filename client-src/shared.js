@@ -658,6 +658,7 @@ function openDialog(tab, workspaceId, anchor) {
         ? { x: anchor.x, y: anchor.y }
         : null,
       pos: null,
+      size: current.size || null,
     },
   });
 }
@@ -678,7 +679,8 @@ function closeDialog() {
 }
 
 function setDialogTab(tab) {
-  setState({ dialog: { ...state.dialog, tab: tab === "recent" ? "recent" : "project", pos: null } });
+  // Keep pos and size untouched: switching tabs must never move a dragged panel.
+  setState({ dialog: { ...state.dialog, tab: tab === "recent" ? "recent" : "project" } });
 }
 
 function setDialogWorkspace(workspaceId) {
@@ -690,6 +692,13 @@ function setDialogPos(pos) {
     ? { x: Math.round(pos.x), y: Math.round(pos.y) }
     : null;
   setState({ dialog: { ...state.dialog, pos: next } });
+}
+
+function setDialogSize(size) {
+  const next = size && Number.isFinite(size.width) && Number.isFinite(size.height)
+    ? { width: Math.round(size.width), height: Math.round(size.height) }
+    : null;
+  setState({ dialog: { ...state.dialog, size: next } });
 }
 
 /* recent derivation */
@@ -901,6 +910,7 @@ return {
   setDialogTab,
   setDialogWorkspace,
   setDialogPos,
+  setDialogSize,
   buildRecentRows,
   computeSlice,
   formatRelativeTime,

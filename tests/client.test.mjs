@@ -122,25 +122,35 @@ describe('client shared pure logic', () => {
     assert.equal(shared.getState().dialog.workspaceId, 'ws-1');
   });
 
-  it('toggles the settings dialog from the gear and remembers a dragged position', () => {
+  it('toggles the settings dialog from the gear and keeps position/size on tab switch', () => {
     const { shared } = loadShared();
     shared.openDialog('recent', null, { x: 120, y: 300 });
     assert.equal(shared.getState().dialog.open, true);
     assert.equal(shared.getState().dialog.pos, null);
 
     shared.setDialogPos({ x: 450, y: 260 });
+    shared.setDialogSize({ width: 520, height: 640 });
     assert.deepEqual(shared.getState().dialog.pos, { x: 450, y: 260 });
+
+    // Switching between Project icons and Recent must never move a dragged panel.
+    shared.setDialogTab('project');
+    assert.deepEqual(shared.getState().dialog.pos, { x: 450, y: 260 });
+    assert.deepEqual(shared.getState().dialog.size, { width: 520, height: 640 });
+    shared.setDialogTab('recent');
+    assert.deepEqual(shared.getState().dialog.pos, { x: 450, y: 260 });
+    assert.deepEqual(shared.getState().dialog.size, { width: 520, height: 640 });
 
     // Gear click on the open tab closes it.
     shared.toggleDialog('recent', null, { x: 120, y: 300 });
     assert.equal(shared.getState().dialog.open, false);
 
-    // Gear click on another tab switches tab and resets manual position.
+    // Reopening defaults to sidebar-adjacent placement (pos null) and keeps chosen size.
     shared.toggleDialog('project', 'ws-2', { x: 60, y: 80 });
     assert.equal(shared.getState().dialog.open, true);
     assert.equal(shared.getState().dialog.tab, 'project');
     assert.equal(shared.getState().dialog.workspaceId, 'ws-2');
     assert.equal(shared.getState().dialog.pos, null);
+    assert.deepEqual(shared.getState().dialog.size, { width: 520, height: 640 });
     shared.closeDialog();
   });
 
@@ -315,14 +325,14 @@ describe('settings UI and window-drag compatibility', () => {
       assert.equal(root.props['aria-modal'], 'false');
 
       const classes = [];
-      const titles = [];
       walk(root, (el) => {
         if (el.props && typeof el.props.className === 'string') classes.push(el.props.className);
-        if (el.props && el.props.title) titles.push(el.props.title);
       });
       assert.equal(classes.some((c) => c.includes('dbr-backdrop')), false, 'no backdrop element');
       assert.ok(classes.some((c) => c.includes('dbr-titlebar')), 'has a draggable title bar');
-      assert.ok(classes.some((c) => c.includes('dbr-sidenav')), 'has a navigation rail');
+      assert.ok(classes.some((c) => c.includes('dbr-seg')), 'has compact segmented tabs');
+      assert.ok(classes.some((c) => c.includes('dbr-resize-grip')), 'has a resize grip');
+      assert.equal(classes.some((c) => c.split(/\s+/).includes('dbr-sidenav')), false, 'no side navigation rail');
 
       // Switching to the project tab also renders cleanly.
       shared.setDialogTab('project');
