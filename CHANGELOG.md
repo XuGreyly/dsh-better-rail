@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — 2026-12-27
+
+DSH 0.4 compatibility.
+
+- **Widened `engines.dsh`.** The range is now `>=0.2.2-rc.1 <0.5.0-0` (it was `>=0.2.2-rc.1 <0.4.0-0`, which made DSH `0.4.0-rc.1` refuse the plugin with `incompatible-version`).
+- **Verified against DSH 0.4.0-rc.1.** The upgrade guides list no breaking change for the surfaces this plugin uses, and the packaged client still carries the sidebar markers (`data-sidebar-scrollport`, `data-sidebar-workspace-header`, `data-sidebar-list-area`, `data-row-key="workspace:…"` / `"session:…"`, the folder cell inside workspace rows), the slots (`sidebar.footer.action`, `settings.section`, `settings.section.icon`, `shell.overlay`, `contextMenu.icon`), the standard hooks (`useSessions`, `useWorkspaces`, `useSessionStatus`, `usePanelInfo`), the theme tokens and `webServer.register`. `WorkspaceView.sessionIds` and `archivedSessionIds` still exist, so the Recent list and workspace icons keep working unchanged.
+
 ## 0.3.0 — 2026-12-27
 
 Settings UI redesign and a modeless, draggable floating settings panel.

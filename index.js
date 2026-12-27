@@ -587,7 +587,7 @@ export function createService(options = {}) {
       const { config } = loadConfig(dataDir);
       return {
         plugin: 'dsh-better-rail',
-        version: '0.3.0',
+        version: '0.3.1',
         dataDir,
         totalIcons: catalog.count(),
         configuredProjects: Object.keys(config.projects).length,
