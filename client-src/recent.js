@@ -305,7 +305,7 @@ function (ctx, shared, React, ReactDOM) {
           "aria-label": shared.t("recent.settings"),
           onClick: (event) => {
             const rect = event.currentTarget.getBoundingClientRect();
-            shared.openDialog("recent", null, { x: rect.right + 8, y: rect.top });
+            shared.toggleDialog("recent", null, { x: rect.right + 8, y: rect.top });
           },
         },
         h(shared.IconGlyph, { name: "settings", size: 13, strokeWidth: 2 }),

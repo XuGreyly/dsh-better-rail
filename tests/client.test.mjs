@@ -122,6 +122,28 @@ describe('client shared pure logic', () => {
     assert.equal(shared.getState().dialog.workspaceId, 'ws-1');
   });
 
+  it('toggles the settings dialog from the gear and remembers a dragged position', () => {
+    const { shared } = loadShared();
+    shared.openDialog('recent', null, { x: 120, y: 300 });
+    assert.equal(shared.getState().dialog.open, true);
+    assert.equal(shared.getState().dialog.pos, null);
+
+    shared.setDialogPos({ x: 450, y: 260 });
+    assert.deepEqual(shared.getState().dialog.pos, { x: 450, y: 260 });
+
+    // Gear click on the open tab closes it.
+    shared.toggleDialog('recent', null, { x: 120, y: 300 });
+    assert.equal(shared.getState().dialog.open, false);
+
+    // Gear click on another tab switches tab and resets manual position.
+    shared.toggleDialog('project', 'ws-2', { x: 60, y: 80 });
+    assert.equal(shared.getState().dialog.open, true);
+    assert.equal(shared.getState().dialog.tab, 'project');
+    assert.equal(shared.getState().dialog.workspaceId, 'ws-2');
+    assert.equal(shared.getState().dialog.pos, null);
+    shared.closeDialog();
+  });
+
   it('derives the Recent icon filter, tone presets, and preview palette', () => {
     const { shared } = loadShared();
     assert.equal(shared.iconFilter(1, 1), undefined);
@@ -253,5 +275,83 @@ describe('built client artifact', () => {
     assert.ok(built.includes('data-dbr-ws-toggle'));
     assert.ok(built.includes('data-dbr-unified-scroll'));
     assert.ok(built.includes('recent-render'));
+  });
+});
+
+describe('settings UI and window-drag compatibility', () => {
+  function walk(node, visit) {
+    if (node === null || node === undefined || typeof node === 'boolean') return;
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child, visit);
+      return;
+    }
+    if (typeof node === 'object' && typeof node.type === 'function') {
+      walk(node.type(node.props || {}), visit);
+      return;
+    }
+    if (typeof node === 'object') {
+      visit(node);
+      walk(node.children || [], visit);
+    }
+  }
+
+  it('renders a modeless dialog without any full-window backdrop', () => {
+    const { shared, React } = loadShared();
+    const slots = {};
+    const ctx = {
+      slots: {
+        inject: (_name, fn) => { fn(); return () => {}; },
+        register: (opts, component) => { slots[opts.name] = component; return () => {}; },
+      },
+    };
+    const cleanup = loadModule('settings.js')(ctx, shared, React);
+    try {
+      shared.openDialog('recent', null, { x: 400, y: 100 });
+      const Dialog = slots['shell.overlay'];
+      assert.equal(typeof Dialog, 'function');
+      const root = Dialog({});
+      assert.ok(String(root.props.className).includes('dbr-dialog'));
+      assert.equal(root.props.role, 'dialog');
+      assert.equal(root.props['aria-modal'], 'false');
+
+      const classes = [];
+      const titles = [];
+      walk(root, (el) => {
+        if (el.props && typeof el.props.className === 'string') classes.push(el.props.className);
+        if (el.props && el.props.title) titles.push(el.props.title);
+      });
+      assert.equal(classes.some((c) => c.includes('dbr-backdrop')), false, 'no backdrop element');
+      assert.ok(classes.some((c) => c.includes('dbr-titlebar')), 'has a draggable title bar');
+      assert.ok(classes.some((c) => c.includes('dbr-sidenav')), 'has a navigation rail');
+
+      // Switching to the project tab also renders cleanly.
+      shared.setDialogTab('project');
+      assert.doesNotThrow(() => walk(Dialog({}), () => {}));
+
+      // Embedded Settings page renders cleanly on both tabs.
+      const Page = slots['settings.section'];
+      assert.doesNotThrow(() => walk(Page({}), () => {}));
+    } finally {
+      cleanup();
+      shared.closeDialog();
+    }
+  });
+
+  it('marks the panel no-drag and keeps locale keys complete in zh and en', () => {
+    const css = src('styles.js');
+    assert.ok(css.includes('-webkit-app-region: no-drag'));
+    assert.ok(!css.includes('dbr-backdrop'));
+
+    const dict = JSON.parse(src('dict.json'));
+    const keys = new Set();
+    for (const file of ['shared.js', 'recent.js', 'settings.js', 'workspace-icons.js', 'workspace-collapse.js']) {
+      const code = src(file);
+      for (const match of code.matchAll(/shared\.t\(\s*"([^"]+)"/g)) keys.add(match[1]);
+      for (const match of code.matchAll(/(?:labelKey|descKey):\s*"([^"]+)"/g)) keys.add(match[1]);
+    }
+    for (const key of keys) {
+      assert.equal(typeof dict.zh[key], 'string', `missing zh locale for ${key}`);
+      assert.equal(typeof dict.en[key], 'string', `missing en locale for ${key}`);
+    }
   });
 });

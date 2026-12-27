@@ -1,9 +1,16 @@
 # Changelog
 
-## 0.2.2 — 2026-12-27
+## 0.3.0 — 2026-12-27
 
-- **Workspace icon switch.** New `projectIcon.enabled` (default true) turns the workspace-row Lucide icons on or off from the Project icons tab; off restores the host's native workspace rows (the theme still decides how those look).
-- **Recent text color.** New `recent.textColor` (hex, default null = follow the theme) with preset swatches, a native picker, and a hex field in the Recent settings. The color is applied as an inline style on each Recent row, so a theme's global anchor color (`dsh-claude-style` restyles `a`) no longer overrides it.
+Settings UI redesign and a modeless, draggable floating settings panel.
+
+- **Fixed: window could not be moved while settings were open.** The floating settings dialog used a full-window transparent backdrop (`inset: 0`) that covered the Windows caption strip and swallowed its drag and click events. The panel is now non-modal (no backdrop at all) and sits below the caption height (`--dsh-windows-titlebar-height`), and carries `-webkit-app-region: no-drag`, so the DSH window, its minimize/maximize/close buttons, and the sidebar remain fully interactive while settings are open.
+- **Draggable settings panel.** A proper title bar moves the floating panel (clamped to the visible viewport below the OS caption strip); double-click the title bar or click 「复位」 to restore the default position. Clicking the Recent gear again, pressing `Esc`, or clicking `×` closes it. Dragging the panel never selects background text.
+- **New settings layout.** A left navigation rail (Project icons / Recent) plus card-based sections shared by the Settings page and the floating panel. Narrow viewports collapse the nav rail to icons.
+- **Pinned live preview.** The Recent preview card stays pinned at the top of the pane while you adjust sliders, and uses a realistic sample title colored by `recent.textColor`.
+- **Grouped icon appearance.** Tone presets, saturation/brightness/opacity, and size/stroke sliders are grouped cleanly; double-click any slider, value, or limit field to restore its default.
+- **Workspace icon switch.** New `projectIcon.enabled` (default true) with a Project icons switch; off restores native workspace rows while keeping your saved icons and colors.
+- **Recent text color.** New `recent.textColor` (hex, default null = follow the theme) with preset swatches, a native picker, and a hex field. Applied inline on Recent rows so theme link-color rules (`dsh-claude-style` styles `a`) no longer override it.
 ## 0.2.1 — 2026-12-27
 
 Workspace-row icons now stay visible alongside theme plugins that hide the host's native folder cell.

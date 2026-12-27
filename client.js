@@ -343,76 +343,305 @@ return `
 }
 
 /* ------------------------------------------------------------------ */
-/* dialog                                                             */
+/* settings shell & modeless floating panel                            */
 /* ------------------------------------------------------------------ */
 
-.dbr-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  background: transparent;
-  pointer-events: auto;
-}
-
+/*
+ * Non-modal floating panel. There is deliberately no full-window backdrop:
+ * the Windows caption strip stays exposed so the window can still be moved,
+ * and clicks outside the panel reach the sidebar so changes can be previewed
+ * live. -webkit-app-region: no-drag keeps Chromium's native window dragging
+ * from hijacking the panel's own title-bar drag.
+ */
 .dbr-dialog {
   position: fixed;
-  z-index: 81;
+  z-index: 90;
   display: flex;
   flex-direction: column;
-  width: 368px;
+  width: min(680px, calc(100vw - 24px));
+  height: min(600px, calc(100vh - var(--dsh-windows-titlebar-height, 0px) - 24px));
+  min-height: 320px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 24px);
+  max-height: calc(100vh - var(--dsh-windows-titlebar-height, 0px) - 24px);
   box-sizing: border-box;
-  background: var(--dsw-alias-bg-layer-1);
+  background: var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1));
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: 12px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 18px 52px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.14);
   color: var(--dsw-alias-label-primary);
   overflow: hidden;
   pointer-events: auto;
+  -webkit-app-region: no-drag !important;
+  outline: none;
 }
 
-.dbr-dialog-head {
+.dbr-titlebar {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 10px 8px 12px;
+  height: 44px;
+  padding: 0 10px 0 14px;
+  box-sizing: border-box;
   border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  -webkit-app-region: no-drag !important;
 }
 
-.dbr-tabs {
-  flex: 1;
-  min-width: 0;
-  display: flex;
+.dbr-dialog[data-dragging="true"] {
+  user-select: none;
+}
+
+.dbr-dialog[data-dragging="true"] .dbr-titlebar {
+  cursor: grabbing;
+}
+
+.dbr-titlebar-mark {
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  color: var(--dsw-alias-state-business-primary);
 }
 
-.dbr-tab {
-  flex: none;
-  height: 28px;
-  padding: 0 10px;
+.dbr-titlebar-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dbr-titlebar-spacer {
+  flex: 1;
+}
+
+.dbr-titlebar-btn {
+  height: 24px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   font: inherit;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 11px;
   cursor: pointer;
 }
 
-.dbr-tab[data-active="true"] {
+@media (hover: hover) {
+  .dbr-titlebar-btn:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.dbr-float-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.dbr-sidenav {
+  flex: none;
+  width: 156px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  border-right: 0.5px solid var(--dsw-alias-border-l3);
+}
+
+.dbr-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--dsw-radius-md, 6px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms var(--ds-ease-in-out, ease), color 120ms var(--ds-ease-in-out, ease);
+}
+
+@media (hover: hover) {
+  .dbr-nav-item:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.dbr-nav-item[data-active="true"],
+.dbr-nav-item[data-active="true"]:hover {
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
   font-weight: 500;
 }
 
-.dbr-tab:focus-visible,
-.dbr-close:focus-visible {
+.dbr-nav-item[data-active="true"] .dbr-icon {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.dbr-nav-item:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -2px;
+}
+
+.dbr-sidenav-foot {
+  margin-top: auto;
+  padding: 8px 6px 2px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dbr-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dbr-pane-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 18px;
+}
+
+.dbr-pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 14px;
+}
+
+.dbr-shell-embedded .dbr-pane-head {
+  padding-top: 0;
+}
+
+.dbr-pane-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dbr-pane-desc {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dbr-card {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-lg, 10px);
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+}
+
+.dbr-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  margin-bottom: 10px;
+}
+
+.dbr-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.dbr-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dbr-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Live preview stays pinned at the top of the scrolling pane. */
+.dbr-card-preview {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.dbr-note {
+  padding: 14px;
+  border: 0.5px dashed var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-lg, 10px);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.dbr-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dbr-color-field-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dbr-field-label {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.dbr-color-chip {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l3);
+}
+
+.dbr-color-chip-none {
+  background: transparent;
+}
+
+.dbr-search-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .dbr-search-clear:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
 }
 
 .dbr-close {
@@ -437,15 +666,10 @@ return `
   }
 }
 
-.dbr-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.dbr-close:focus-visible,
+.dbr-titlebar-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
 }
 
 /* embedded settings page */
@@ -460,11 +684,49 @@ return `
 }
 
 .dbr-page-inner {
-  max-width: 720px;
+  max-width: 880px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.dbr-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 4px;
+}
+
+.dbr-shell-embedded .dbr-sidenav {
+  width: 176px;
+  padding: 4px 0;
+}
+
+.dbr-shell-embedded .dbr-pane {
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .dbr-sidenav {
+    width: 54px;
+    padding: 12px 8px;
+  }
+  .dbr-shell-embedded .dbr-sidenav {
+    width: 54px;
+    padding: 4px 0;
+  }
+  .dbr-nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+  .dbr-nav-label,
+  .dbr-sidenav-foot {
+    display: none;
+  }
+  .dbr-shell {
+    gap: 12px;
+  }
 }
 
 .dbr-page-title {
@@ -476,25 +738,15 @@ return `
 }
 
 .dbr-page-subtitle {
-  margin: -8px 0 0;
+  margin: -6px 0 0;
   font-size: 13px;
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
 }
 
 /* ------------------------------------------------------------------ */
-/* cards and controls                                                 */
+/* controls                                                            */
 /* ------------------------------------------------------------------ */
-
-.dbr-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: var(--dsw-radius-lg);
-  background: var(--dsw-alias-settings-card-fill);
-  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
-}
 
 .dbr-section-title {
   font-size: 12px;
@@ -868,63 +1120,15 @@ return `
   outline-offset: 2px;
 }
 
-.dbr-collapse-trigger {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.dbr-collapse-chev {
-  margin-left: auto;
-  display: inline-flex;
-  transition: transform 140ms var(--ds-ease-in-out);
-}
-
-.dbr-collapse-trigger[aria-expanded="true"] .dbr-collapse-chev {
-  transform: rotate(90deg);
-}
-
-.dbr-collapse-body {
-  display: none;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.dbr-box[data-collapsed="false"] .dbr-collapse-body {
-  display: flex;
-}
-
 .dbr-icon-subrows {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-left: 10px;
-  border-left: 2px solid var(--dsw-alias-border-l3);
+  gap: 8px;
+  padding-top: 2px;
 }
 
 .dbr-icon-subrows[data-hidden="true"] {
   display: none;
-}
-
-.dbr-box-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.dbr-box-head .dbr-section-title {
-  flex: 1;
-  min-width: 0;
 }
 
 .dbr-reset-btn {
@@ -1049,7 +1253,8 @@ return `
   color: var(--dsw-alias-state-business-primary);
 }
 
-.dbr-val[data-modified="true"] {
+.dbr-val[data-modified="true"],
+.dbr-num[data-modified="true"] {
   color: var(--dsw-alias-state-business-primary);
 }
 
@@ -1101,8 +1306,7 @@ return `
   .dbr-recent-chevron,
   [data-dbr-ws-toggle="1"]::after,
   .dbr-switch,
-  .dbr-switch::after,
-  .dbr-collapse-chev {
+  .dbr-switch::after {
     transition: none;
   }
 
@@ -1134,8 +1338,11 @@ return `
     "recent.showIcon": "显示对话图标",
     "recent.showIconHint": "在「最近」栏每行显示所属项目图标（工作区内的会话行不显示）。",
     "recent.appearanceTitle": "对话图标外观",
-    "recent.previewRow": "实时预览 · 最近对话条目",
+    "recent.previewTitle": "实时预览",
+    "recent.previewRow": "检查侧栏图标的显示效果",
     "recent.previewPalette": "多色对比",
+    "recent.presetsLabel": "色调预设",
+    "recent.paneDesc": "调整「最近」对话栏的显示数量、文字颜色与行内图标外观。",
     "recent.preset.default": "标准",
     "recent.preset.soft": "柔和",
     "recent.preset.mono": "单色",
@@ -1154,17 +1361,28 @@ return `
     "menu.projectAppearance": "图标与外观…",
     "panel.title": "侧栏增强",
     "panel.subtitle": "为侧栏添加可折叠的「最近」对话栏与 Lucide 项目图标。",
+    "panel.dragHint": "按住此处拖动面板；双击恢复默认位置",
+    "panel.resetPosition": "恢复到默认位置（双击标题栏也可以）",
+    "panel.centerShort": "复位",
+    "panel.modelessHint": "面板可自由拖动，不影响操作侧栏和移动窗口。Esc 关闭。",
     "tab.project": "项目图标",
     "tab.recent": "最近栏",
+    "project.paneDesc": "为每个工作区挑选图标与颜色，或开关工作区行图标。",
     "project.selector": "选择工作区",
     "project.none": "未选择工作区",
     "project.reset": "还原",
+    "project.resetHint": "清除当前工作区的自定义图标与颜色",
     "project.color": "颜色",
     "project.themeColor": "跟随主题默认色",
     "project.customColor": "自定义颜色",
     "project.hex": "十六进制颜色",
     "project.searchPlaceholder": "搜索 Lucide 图标（中文 / 英文）",
     "project.search": "搜索图标",
+    "project.clearSearch": "清空搜索",
+    "project.iconAndColor": "图标与颜色",
+    "project.pickIcon": "选择图标",
+    "project.globalStyleTitle": "全局样式",
+    "project.iconsOffNote": "工作区图标已关闭，侧栏工作区行保持原生样式。你的图标与配色设置已保留，重新开启即可恢复。",
     "project.loading": "正在加载图标…",
     "project.empty": "未找到匹配的 Lucide 图标",
     "project.loadMore": "加载更多（{shown}/{total}）",
@@ -1197,8 +1415,11 @@ return `
     "recent.showIcon": "Show conversation icons",
     "recent.showIconHint": "Show each conversation's project icon in the Recent list (workspace session rows stay plain).",
     "recent.appearanceTitle": "Conversation icons",
-    "recent.previewRow": "Live preview · Recent chat",
+    "recent.previewTitle": "Live preview",
+    "recent.previewRow": "Check sidebar icon appearance",
     "recent.previewPalette": "Palette",
+    "recent.presetsLabel": "Tone presets",
+    "recent.paneDesc": "Tune the Recent list size, conversation text color and row icons.",
     "recent.preset.default": "Default",
     "recent.preset.soft": "Soft",
     "recent.preset.mono": "Mono",
@@ -1217,17 +1438,28 @@ return `
     "menu.projectAppearance": "Icon & appearance…",
     "panel.title": "Better rail",
     "panel.subtitle": "A collapsible Recent section and Lucide project icons for the sidebar.",
+    "panel.dragHint": "Drag here to move the panel; double-click to reset position",
+    "panel.resetPosition": "Reset position (or double-click the title bar)",
+    "panel.centerShort": "Reset",
+    "panel.modelessHint": "Drag freely; the sidebar and window controls stay usable. Esc to close.",
     "tab.project": "Project icons",
     "tab.recent": "Recent",
+    "project.paneDesc": "Pick an icon and color per workspace, or toggle workspace icons.",
     "project.selector": "Choose a workspace",
     "project.none": "No workspace selected",
     "project.reset": "Reset",
+    "project.resetHint": "Clear the icon and color of the selected workspace",
     "project.color": "Color",
     "project.themeColor": "Follow the theme color",
     "project.customColor": "Custom color",
     "project.hex": "Hex color",
     "project.searchPlaceholder": "Search Lucide icons (English / 中文)",
     "project.search": "Search icons",
+    "project.clearSearch": "Clear search",
+    "project.iconAndColor": "Icon & color",
+    "project.pickIcon": "Choose icon",
+    "project.globalStyleTitle": "Global style",
+    "project.iconsOffNote": "Workspace icons are off and rows keep their native look. Your saved icons and colors are kept until you turn them back on.",
     "project.loading": "Loading icons…",
     "project.empty": "No matching Lucide icons",
     "project.loadMore": "Load more ({shown}/{total})",
@@ -1902,8 +2134,19 @@ function openDialog(tab, workspaceId, anchor) {
       anchor: anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)
         ? { x: anchor.x, y: anchor.y }
         : null,
+      pos: null,
     },
   });
+}
+
+/** Gear button behavior: clicking it again closes the panel it opened. */
+function toggleDialog(tab, workspaceId, anchor) {
+  const nextTab = tab === "recent" ? "recent" : "project";
+  if (state.dialog.open && state.dialog.tab === nextTab) {
+    closeDialog();
+    return;
+  }
+  openDialog(nextTab, workspaceId, anchor);
 }
 
 function closeDialog() {
@@ -1912,11 +2155,18 @@ function closeDialog() {
 }
 
 function setDialogTab(tab) {
-  setState({ dialog: { ...state.dialog, tab: tab === "recent" ? "recent" : "project" } });
+  setState({ dialog: { ...state.dialog, tab: tab === "recent" ? "recent" : "project", pos: null } });
 }
 
 function setDialogWorkspace(workspaceId) {
   setState({ dialog: { ...state.dialog, workspaceId: workspaceId || null } });
+}
+
+function setDialogPos(pos) {
+  const next = pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)
+    ? { x: Math.round(pos.x), y: Math.round(pos.y) }
+    : null;
+  setState({ dialog: { ...state.dialog, pos: next } });
 }
 
 /* recent derivation */
@@ -2123,9 +2373,11 @@ return {
   projectIconName,
   projectColor,
   openDialog,
+  toggleDialog,
   closeDialog,
   setDialogTab,
   setDialogWorkspace,
+  setDialogPos,
   buildRecentRows,
   computeSlice,
   formatRelativeTime,
@@ -2919,7 +3171,7 @@ function (ctx, shared, React, ReactDOM) {
           "aria-label": shared.t("recent.settings"),
           onClick: (event) => {
             const rect = event.currentTarget.getBoundingClientRect();
-            shared.openDialog("recent", null, { x: rect.right + 8, y: rect.top });
+            shared.toggleDialog("recent", null, { x: rect.right + 8, y: rect.top });
           },
         },
         h(shared.IconGlyph, { name: "settings", size: 13, strokeWidth: 2 }),
@@ -3129,6 +3381,11 @@ function (ctx, shared, React) {
     "#94a3b8",
   ];
 
+  const NAV_ITEMS = [
+    { id: "project", icon: "palette", labelKey: "tab.project", descKey: "project.paneDesc" },
+    { id: "recent", icon: "clock", labelKey: "tab.recent", descKey: "recent.paneDesc" },
+  ];
+
   function Switch(props) {
     return h("button", {
       type: "button",
@@ -3136,6 +3393,7 @@ function (ctx, shared, React) {
       className: "dbr-switch",
       "aria-checked": props.checked ? "true" : "false",
       "aria-label": props.label,
+      disabled: Boolean(props.disabled),
       onClick: () => props.onChange(!props.checked),
     });
   }
@@ -3143,8 +3401,8 @@ function (ctx, shared, React) {
   function ToggleRow(props) {
     return h(
       "div",
-      { className: "dbr-control-row" },
-      h("span", { className: "dbr-control-label" }, props.label),
+      { className: "dbr-control-row", "data-disabled": props.disabled ? "true" : "false" },
+      h("span", { className: "dbr-control-label", title: props.title }, props.label),
       h(Switch, props),
     );
   }
@@ -3158,7 +3416,7 @@ function (ctx, shared, React) {
       ? (typeof props.format === "function" ? props.format(props.defaultValue) : String(props.defaultValue))
       : "";
     const reset = () => {
-      if (!hasDefault || !modified) return;
+      if (!hasDefault || !modified || props.disabled) return;
       props.onInput(props.defaultValue);
     };
     const title = hasDefault
@@ -3197,10 +3455,22 @@ function (ctx, shared, React) {
 
   function SliderNumberRow(props) {
     const value = Number(props.value);
+    const [draft, setDraft] = React.useState(String(value));
+    React.useEffect(() => { setDraft(String(value)); }, [value]);
     const clamp = (raw) => {
       const parsed = Number.parseInt(String(raw), 10);
       if (!Number.isFinite(parsed)) return value;
       return Math.min(props.max, Math.max(props.min, parsed));
+    };
+    const commit = () => {
+      const next = clamp(draft);
+      setDraft(String(next));
+      if (next !== value) props.onInput(next);
+    };
+    const hasDefault = typeof props.defaultValue === "number" && Number.isFinite(props.defaultValue);
+    const reset = () => {
+      if (props.disabled || !hasDefault) return;
+      if (value !== props.defaultValue) props.onInput(props.defaultValue);
     };
     return h(
       "div",
@@ -3218,38 +3488,134 @@ function (ctx, shared, React) {
           value,
           disabled: Boolean(props.disabled),
           onChange: (event) => props.onInput(clamp(event.target.value)),
+          onDoubleClick: reset,
         }),
         h("input", {
           type: "number",
           className: "dbr-num",
+          "data-modified": hasDefault && value !== props.defaultValue ? "true" : "false",
           min: props.min,
           max: props.max,
           step: props.step,
-          value,
+          value: draft,
           disabled: Boolean(props.disabled),
-          onChange: (event) => props.onInput(clamp(event.target.value)),
+          onChange: (event) => setDraft(event.target.value),
+          onBlur: commit,
+          onKeyDown: (event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          },
         }),
       ),
     );
   }
 
-  function Tabs(props) {
-    const tabs = [
-      { id: "project", label: shared.t("tab.project") },
-      { id: "recent", label: shared.t("tab.recent") },
-    ];
+  /** Section card with an optional header and right-side actions. */
+  function Card(props) {
     return h(
       "div",
-      { className: "dbr-tabs", role: "tablist" },
-      tabs.map((tab) => h("button", {
-        key: tab.id,
-        type: "button",
-        role: "tab",
-        className: "dbr-tab",
-        "data-active": props.tab === tab.id ? "true" : "false",
-        "aria-selected": props.tab === tab.id ? "true" : "false",
-        onClick: () => props.onChange(tab.id),
-      }, tab.label)),
+      { className: props.className ? `dbr-card ${props.className}` : "dbr-card" },
+      (props.title || props.actions) ? h(
+        "div",
+        { className: "dbr-card-head" },
+        props.title ? h("div", { className: "dbr-card-title" }, props.title) : null,
+        props.actions ? h("div", { className: "dbr-card-actions" }, props.actions) : null,
+      ) : null,
+      h("div", { className: "dbr-card-body" }, props.children),
+    );
+  }
+
+  /** Reusable swatch + native picker + hex row. Empty value means theme default. */
+  function ColorRow(props) {
+    const value = props.value || "";
+    const [draft, setDraft] = React.useState(value);
+    React.useEffect(() => { setDraft(value); }, [value]);
+    const applyHex = () => {
+      const raw = draft.trim();
+      if (!raw) {
+        props.onChange("");
+        return;
+      }
+      const normalized = shared.normalizeHexColor(raw.startsWith("#") ? raw : `#${raw}`);
+      if (normalized) props.onChange(normalized);
+      else setDraft(value);
+    };
+    return h(
+      "div",
+      { className: "dbr-color-field" },
+      h(
+        "div",
+        { className: "dbr-color-field-head" },
+        h("span", { className: "dbr-field-label" }, props.label),
+        value
+          ? h("span", { className: "dbr-color-chip", style: { backgroundColor: value } })
+          : h("span", { className: "dbr-color-chip dbr-color-chip-none" }),
+      ),
+      h(
+        "div",
+        { className: "dbr-color-row", role: "group", "aria-label": props.label },
+        h("button", {
+          type: "button",
+          className: "dbr-swatch dbr-swatch-none",
+          title: shared.t("recent.followTheme"),
+          "data-color": "",
+          "data-selected": value ? "false" : "true",
+          onClick: () => props.onChange(""),
+        }),
+        COLOR_PRESETS.map((preset) => h("button", {
+          key: preset,
+          type: "button",
+          className: "dbr-swatch",
+          style: { backgroundColor: preset },
+          title: preset,
+          "data-color": preset,
+          "data-selected": value === preset ? "true" : "false",
+          onClick: () => props.onChange(preset),
+        })),
+        h("input", {
+          type: "color",
+          className: "dbr-color-native",
+          title: shared.t("project.customColor"),
+          value: value || "#60a5fa",
+          onChange: (event) => props.onChange(event.target.value),
+        }),
+        h("input", {
+          type: "text",
+          className: "dbr-hex",
+          spellCheck: false,
+          maxLength: 7,
+          placeholder: "#60a5fa",
+          value: draft,
+          "aria-label": shared.t("project.hex"),
+          onChange: (event) => setDraft(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          },
+          onBlur: applyHex,
+        }),
+      ),
+    );
+  }
+
+  function NavList(props) {
+    return h(
+      "nav",
+      { className: "dbr-sidenav", "aria-label": shared.t("panel.title") },
+      NAV_ITEMS.map((item) => h(
+        "button",
+        {
+          key: item.id,
+          type: "button",
+          className: "dbr-nav-item",
+          "data-active": props.tab === item.id ? "true" : "false",
+          "aria-current": props.tab === item.id ? "page" : undefined,
+          onClick: () => props.onChange(item.id),
+        },
+        h(shared.IconGlyph, { name: item.icon, size: 15, strokeWidth: 2 }),
+        h("span", { className: "dbr-nav-label" }, shared.t(item.labelKey)),
+      )),
+      props.footer
+        ? h("div", { className: "dbr-sidenav-foot" }, props.footer)
+        : null,
     );
   }
 
@@ -3258,10 +3624,11 @@ function (ctx, shared, React) {
     return EMPTY_WORKSPACES;
   }
 
-  function ProjectTabBody(props) {
+  function ProjectPane(props) {
     const rail = shared.useRailState();
     const config = rail.config;
-    const useWorkspaces = props.hasWorkspaces ? props.useWorkspaces : noopUseWorkspaces;
+    const iconsEnabled = config.projectIcon.enabled !== false;
+    const useWorkspaces = typeof props.useWorkspaces === "function" ? props.useWorkspaces : noopUseWorkspaces;
     const workspaceState = useWorkspaces((value) => value);
     const list = (workspaceState && workspaceState.items) || [];
     const [selected, setSelected] = React.useState(props.workspaceId || null);
@@ -3270,8 +3637,6 @@ function (ctx, shared, React) {
     const [total, setTotal] = React.useState(0);
     const [loading, setLoading] = React.useState(false);
     const [error, setError] = React.useState(null);
-    const [hexDraft, setHexDraft] = React.useState("");
-    const [styleOpen, setStyleOpen] = React.useState(false);
     const querySeq = React.useRef(0);
 
     React.useEffect(() => {
@@ -3279,19 +3644,17 @@ function (ctx, shared, React) {
     }, [props.workspaceId]);
 
     React.useEffect(() => {
+      if (!iconsEnabled) return;
       if (selected && list.some((workspace) => workspace.workspaceId === selected)) return;
       setSelected(list.length > 0 ? list[0].workspaceId : null);
-    }, [list, selected]);
+    }, [list, selected, iconsEnabled]);
 
     const entry = selected ? config.projects[selected] || null : null;
     const iconName = selected ? shared.projectIconName(selected) : null;
     const color = entry && entry.color ? entry.color : "";
 
     React.useEffect(() => {
-      setHexDraft(entry && entry.color ? entry.color : "");
-    }, [selected, entry && entry.color]);
-
-    React.useEffect(() => {
+      if (!iconsEnabled) return;
       const seq = ++querySeq.current;
       let alive = true;
       setLoading(true);
@@ -3319,7 +3682,7 @@ function (ctx, shared, React) {
         alive = false;
         window.clearTimeout(timer);
       };
-    }, [query]);
+    }, [query, iconsEnabled]);
 
     function loadMore() {
       const seq = ++querySeq.current;
@@ -3343,10 +3706,28 @@ function (ctx, shared, React) {
       if (typeof props.onWorkspaceChange === "function") props.onWorkspaceChange(workspaceId);
     }
 
+    const masterCard = h(
+      Card,
+      null,
+      h(ToggleRow, {
+        label: shared.t("project.showWorkspaceIcons"),
+        checked: iconsEnabled,
+        onChange: (checked) => shared.setProjectIcon({ enabled: checked }),
+      }),
+      h("div", { className: "dbr-hint" }, shared.t("project.showWorkspaceIconsHint")),
+    );
+
+    if (!iconsEnabled) {
+      return h(
+        React.Fragment,
+        null,
+        masterCard,
+        h("div", { className: "dbr-note" }, shared.t("project.iconsOffNote")),
+      );
+    }
+
     const target = selected ? list.find((workspace) => workspace.workspaceId === selected) : null;
-    const iconSize = config.projectIcon.size;
     const strokeWidth = config.projectIcon.strokeWidth;
-    const iconsEnabled = config.projectIcon.enabled !== false;
 
     const targetBar = h(
       "div",
@@ -3359,7 +3740,7 @@ function (ctx, shared, React) {
           { className: "dbr-target-preview", style: color ? { color } : undefined },
           h(shared.IconGlyph, {
             name: iconName || "folder",
-            size: 20,
+            size: 18,
             strokeWidth,
             color: color || undefined,
           }),
@@ -3386,70 +3767,13 @@ function (ctx, shared, React) {
           type: "button",
           className: "dbr-btn-ghost",
           disabled: !selected || (!entry || (!entry.icon && !entry.color)),
+          title: shared.t("project.resetHint"),
           onClick: () => selected && shared.resetProject(selected),
         },
         h(shared.IconGlyph, { name: "rotate-ccw", size: 12, strokeWidth: 2 }),
         h("span", null, shared.t("project.reset")),
       ),
     );
-
-    const colorRow = selected ? h(
-      "div",
-      { className: "dbr-color-row", role: "group", "aria-label": shared.t("project.color") },
-      h("button", {
-        type: "button",
-        className: "dbr-swatch dbr-swatch-none",
-        title: shared.t("project.themeColor"),
-        "data-color": "",
-        "data-selected": color ? "false" : "true",
-        onClick: () => shared.setProject(selected, { color: null }),
-      }),
-      COLOR_PRESETS.map((preset) => h("button", {
-        key: preset,
-        type: "button",
-        className: "dbr-swatch",
-        style: { backgroundColor: preset },
-        title: preset,
-        "data-color": preset,
-        "data-selected": color === preset ? "true" : "false",
-        onClick: () => shared.setProject(selected, { color: preset }),
-      })),
-      h("input", {
-        type: "color",
-        className: "dbr-color-native",
-        title: shared.t("project.customColor"),
-        value: color || "#60a5fa",
-        onChange: (event) => shared.setProject(selected, { color: event.target.value }),
-      }),
-      h("input", {
-        type: "text",
-        className: "dbr-hex",
-        spellCheck: false,
-        maxLength: 7,
-        placeholder: "#60a5fa",
-        value: hexDraft,
-        "aria-label": shared.t("project.hex"),
-        onChange: (event) => setHexDraft(event.target.value),
-        onKeyDown: (event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        },
-        onBlur: () => {
-          const value = hexDraft.trim();
-          if (!value) {
-            shared.setProject(selected, { color: null });
-            return;
-          }
-          const normalized = value.startsWith("#") ? value : `#${value}`;
-          if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(normalized)) {
-            shared.setProject(selected, { color: normalized.length === 4
-              ? `#${normalized[1]}${normalized[1]}${normalized[2]}${normalized[2]}${normalized[3]}${normalized[3]}`
-              : normalized });
-          } else {
-            setHexDraft(color);
-          }
-        },
-      }),
-    ) : null;
 
     const searchWrap = h(
       "div",
@@ -3463,6 +3787,15 @@ function (ctx, shared, React) {
         onChange: (event) => setQuery(event.target.value),
         "aria-label": shared.t("project.search"),
       }),
+      query
+        ? h("button", {
+          type: "button",
+          className: "dbr-search-clear",
+          title: shared.t("project.clearSearch"),
+          "aria-label": shared.t("project.clearSearch"),
+          onClick: () => setQuery(""),
+        }, h(shared.IconGlyph, { name: "x", size: 12, strokeWidth: 2 }))
+        : null,
       h("span", { className: "dbr-search-count" }, loading ? "…" : String(total)),
     );
 
@@ -3496,33 +3829,41 @@ function (ctx, shared, React) {
       }, shared.t("project.loadMore", { shown: items.length, total })));
     }
 
-    const styleBox = h(
-      "div",
-      { className: "dbr-box", "data-collapsed": styleOpen ? "false" : "true" },
+    return h(
+      React.Fragment,
+      null,
+      masterCard,
       h(
-        "button",
-        {
-          type: "button",
-          className: "dbr-collapse-trigger",
-          "aria-expanded": styleOpen ? "true" : "false",
-          onClick: () => setStyleOpen((value) => !value),
-        },
-        h("span", null, shared.t("project.globalStyle")),
-        h(
-          "span",
-          { className: "dbr-collapse-chev", "aria-hidden": "true" },
-          h(shared.IconGlyph, { name: "chevron-right", size: 12, strokeWidth: 2 }),
-        ),
+        Card,
+        { title: shared.t("project.iconAndColor") },
+        targetBar,
+        selected
+          ? h(ColorRow, {
+            label: shared.t("project.color"),
+            value: color,
+            onChange: (next) => shared.setProject(selected, { color: next || null }),
+          })
+          : null,
       ),
       h(
-        "div",
-        { className: "dbr-collapse-body" },
+        Card,
+        { title: shared.t("project.pickIcon") },
+        error ? h("div", { className: "dbr-error" }, error) : null,
+        searchWrap,
+        selected
+          ? h("div", { className: "dbr-grid" }, cells)
+          : h("div", { className: "dbr-grid-empty" }, shared.t("project.none")),
+      ),
+      h(
+        Card,
+        { title: shared.t("project.globalStyleTitle") },
         h(SliderRow, {
           label: shared.t("project.size"),
           min: 10,
           max: 24,
           step: 1,
           value: config.projectIcon.size,
+          defaultValue: 16,
           format: (value) => `${value}px`,
           onInput: (value) => shared.setProjectIcon({ size: value }),
         }),
@@ -3532,6 +3873,7 @@ function (ctx, shared, React) {
           max: 3,
           step: 0.25,
           value: config.projectIcon.strokeWidth,
+          defaultValue: 2.25,
           format: (value) => Number(value).toFixed(2).replace(/\.00$/, ""),
           onInput: (value) => shared.setProjectIcon({ strokeWidth: value }),
         }),
@@ -3543,42 +3885,6 @@ function (ctx, shared, React) {
         h("div", { className: "dbr-hint" }, shared.t("project.unifyHint")),
       ),
     );
-
-    const toggleBox = h(
-      "div",
-      { className: "dbr-box" },
-      h(ToggleRow, {
-        label: shared.t("project.showWorkspaceIcons"),
-        checked: iconsEnabled,
-        onChange: (checked) => shared.setProjectIcon({ enabled: checked }),
-      }),
-      h("div", { className: "dbr-hint" }, shared.t("project.showWorkspaceIconsHint")),
-    );
-
-    return h(
-      React.Fragment,
-      null,
-      error ? h("div", { className: "dbr-error" }, error) : null,
-      toggleBox,
-      iconsEnabled
-        ? h(
-          React.Fragment,
-          null,
-          targetBar,
-          colorRow,
-          selected ? h(React.Fragment, null, searchWrap, h("div", { className: "dbr-grid" }, cells)) : null,
-          styleBox,
-        )
-        : null,
-    );
-  }
-
-  function ProjectTab(props) {
-    const hasWorkspaces = typeof props.useWorkspaces === "function";
-    return h(ProjectTabBody, Object.assign({}, props, {
-      key: hasWorkspaces ? "ws" : "no-ws",
-      hasWorkspaces,
-    }));
   }
 
   /** Live preview of one Recent row plus a multi-color swatch strip. */
@@ -3625,16 +3931,14 @@ function (ctx, shared, React) {
     );
   }
 
-  /** One-click tone presets (standard / soft / mono / vivid). */
-  function PresetPills() {
-    const rail = shared.useRailState();
-    const rc = rail.config.recent;
+  function PresetPills(props) {
+    const rc = props.recent;
     const defaults = shared.RECENT_ICON_DEFAULTS;
     const sat = typeof rc.iconSaturation === "number" ? rc.iconSaturation : defaults.iconSaturation;
     const bri = typeof rc.iconBrightness === "number" ? rc.iconBrightness : defaults.iconBrightness;
     return h(
       "div",
-      { className: "dbr-preset-row", role: "group" },
+      { className: "dbr-preset-row", role: "group", "aria-label": shared.t("recent.presetsLabel") },
       shared.RECENT_TONE_PRESETS.map((preset) => {
         const active = shared.approxEqual(rc.iconOpacity, preset.iconOpacity)
           && shared.approxEqual(sat, preset.iconSaturation)
@@ -3664,75 +3968,7 @@ function (ctx, shared, React) {
     );
   }
 
-  /** Color for the Recent conversation titles; empty means follow the theme. */
-  function RecentColorControl() {
-    const rail = shared.useRailState();
-    const rc = rail.config.recent;
-    const value = rc.textColor || "";
-    const [draft, setDraft] = React.useState(value);
-    React.useEffect(() => setDraft(value), [value]);
-    const applyHex = () => {
-      const raw = draft.trim();
-      if (!raw) {
-        shared.setRecent({ textColor: null });
-        return;
-      }
-      const normalized = shared.normalizeHexColor(raw.startsWith("#") ? raw : `#${raw}`);
-      if (normalized) shared.setRecent({ textColor: normalized });
-      else setDraft(value);
-    };
-    return h(
-      "div",
-      { className: "dbr-box" },
-      h("div", { className: "dbr-section-title" }, shared.t("recent.colorTitle")),
-      h(
-        "div",
-        { className: "dbr-color-row", role: "group", "aria-label": shared.t("recent.color") },
-        h("button", {
-          type: "button",
-          className: "dbr-swatch dbr-swatch-none",
-          title: shared.t("recent.followTheme"),
-          "data-color": "",
-          "data-selected": value ? "false" : "true",
-          onClick: () => shared.setRecent({ textColor: null }),
-        }),
-        COLOR_PRESETS.map((preset) => h("button", {
-          key: preset,
-          type: "button",
-          className: "dbr-swatch",
-          style: { backgroundColor: preset },
-          title: preset,
-          "data-color": preset,
-          "data-selected": value === preset ? "true" : "false",
-          onClick: () => shared.setRecent({ textColor: preset }),
-        })),
-        h("input", {
-          type: "color",
-          className: "dbr-color-native",
-          title: shared.t("recent.customColor"),
-          value: value || "#60a5fa",
-          onChange: (event) => shared.setRecent({ textColor: event.target.value }),
-        }),
-        h("input", {
-          type: "text",
-          className: "dbr-hex",
-          spellCheck: false,
-          maxLength: 7,
-          placeholder: "#60a5fa",
-          value: draft,
-          "aria-label": shared.t("recent.hex"),
-          onChange: (event) => setDraft(event.target.value),
-          onKeyDown: (event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          },
-          onBlur: applyHex,
-        }),
-      ),
-      h("div", { className: "dbr-hint" }, shared.t("recent.colorHint")),
-    );
-  }
-
-  function RecentTab() {
+  function RecentPane() {
     const rail = shared.useRailState();
     const config = rail.config;
     const rc = config.recent;
@@ -3740,13 +3976,18 @@ function (ctx, shared, React) {
     const appearanceModified = ["iconSize", "iconStrokeWidth", "iconOpacity", "iconSaturation", "iconBrightness"]
       .some((key) => !shared.approxEqual(rc[key], defaults[key]));
     const percent = (value) => `${Math.round(Number(value) * 100)}%`;
+
     return h(
       React.Fragment,
       null,
       h(
-        "div",
-        { className: "dbr-box" },
-        h("div", { className: "dbr-section-title" }, shared.t("recent.settingsTitle")),
+        Card,
+        { title: shared.t("recent.previewTitle"), className: "dbr-card-preview" },
+        h(IconPreview, { recent: rc, config }),
+      ),
+      h(
+        Card,
+        { title: shared.t("recent.settingsTitle") },
         h(ToggleRow, {
           label: shared.t("recent.enabled"),
           checked: rc.enabled !== false,
@@ -3758,19 +3999,26 @@ function (ctx, shared, React) {
           max: 100,
           step: 1,
           value: rc.limit,
+          defaultValue: 50,
           onInput: (value) => shared.setRecent({ limit: value }),
         }),
         h("div", { className: "dbr-hint" }, shared.t("recent.limitHint")),
       ),
-      h(RecentColorControl, null),
       h(
-        "div",
-        { className: "dbr-box" },
-        h(
-          "div",
-          { className: "dbr-box-head" },
-          h("div", { className: "dbr-section-title" }, shared.t("recent.appearanceTitle")),
-          h(
+        Card,
+        { title: shared.t("recent.colorTitle") },
+        h(ColorRow, {
+          label: shared.t("recent.color"),
+          value: rc.textColor || "",
+          onChange: (next) => shared.setRecent({ textColor: next || null }),
+        }),
+        h("div", { className: "dbr-hint" }, shared.t("recent.colorHint")),
+      ),
+      h(
+        Card,
+        {
+          title: shared.t("recent.appearanceTitle"),
+          actions: h(
             "button",
             {
               type: "button",
@@ -3782,7 +4030,7 @@ function (ctx, shared, React) {
             h(shared.IconGlyph, { name: "rotate-ccw", size: 12, strokeWidth: 2 }),
             h("span", null, shared.t("recent.resetAppearance")),
           ),
-        ),
+        },
         h(ToggleRow, {
           label: shared.t("recent.showIcon"),
           checked: rc.showIcon === true,
@@ -3792,8 +4040,9 @@ function (ctx, shared, React) {
         h(
           "div",
           { className: "dbr-icon-subrows", "data-hidden": rc.showIcon === true ? "false" : "true" },
-          h(IconPreview, { recent: rc, config }),
-          h(PresetPills, null),
+          h("div", { className: "dbr-field-label" }, shared.t("recent.presetsLabel")),
+          h(PresetPills, { recent: rc }),
+          h("div", { className: "dbr-divider" }),
           h(SliderRow, {
             label: shared.t("recent.saturation"),
             min: 0,
@@ -3852,10 +4101,10 @@ function (ctx, shared, React) {
     );
   }
 
-  function SettingsBody(props) {
+  function PaneContent(props) {
     return props.tab === "recent"
-      ? h(RecentTab, null)
-      : h(ProjectTab, {
+      ? h(RecentPane, null)
+      : h(ProjectPane, {
         useWorkspaces: props.useWorkspaces,
         workspaceId: props.workspaceId,
         onWorkspaceChange: props.onWorkspaceChange,
@@ -3867,7 +4116,8 @@ function (ctx, shared, React) {
     const [tab, setTab] = React.useState("project");
     React.useEffect(() => {
       shared.reportClient("settings-render", { tab });
-    }, []);
+    }, [tab]);
+    const activeItem = NAV_ITEMS.find((item) => item.id === tab) || NAV_ITEMS[0];
     return h(
       "div",
       { className: "dbr-page" },
@@ -3877,13 +4127,27 @@ function (ctx, shared, React) {
         h("h2", { className: "dbr-page-title" }, shared.t("panel.title")),
         h("p", { className: "dbr-page-subtitle" }, shared.t("panel.subtitle")),
         rail.error ? h("div", { className: "dbr-error" }, rail.error) : null,
-        h(Tabs, { tab, onChange: setTab }),
-        h(SettingsBody, {
-          tab,
-          useWorkspaces: props.useWorkspaces,
-          workspaceId: null,
-          onWorkspaceChange: null,
-        }),
+        h(
+          "div",
+          { className: "dbr-shell dbr-shell-embedded" },
+          h(NavList, { tab, onChange: setTab }),
+          h(
+            "div",
+            { className: "dbr-pane" },
+            h(
+              "div",
+              { className: "dbr-pane-head" },
+              h("div", { className: "dbr-pane-title" }, shared.t(activeItem.labelKey)),
+              h("div", { className: "dbr-pane-desc" }, shared.t(activeItem.descKey)),
+            ),
+            h(PaneContent, {
+              tab,
+              useWorkspaces: props.useWorkspaces,
+              workspaceId: null,
+              onWorkspaceChange: null,
+            }),
+          ),
+        ),
       ),
     );
   }
@@ -3896,59 +4160,117 @@ function (ctx, shared, React) {
     });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* floating modeless panel                                             */
+  /* ------------------------------------------------------------------ */
+
+  function captionInset() {
+    try {
+      const root = document.documentElement;
+      if (root.hasAttribute("data-windows-titlebar") && !root.hasAttribute("data-fullscreen")) {
+        const raw = root.style.getPropertyValue("--dsh-windows-titlebar-height")
+          || window.getComputedStyle(root).getPropertyValue("--dsh-windows-titlebar-height");
+        const parsed = Number.parseFloat(raw);
+        return (Number.isFinite(parsed) && parsed > 0 ? parsed : 32);
+      }
+      if (root.getAttribute("data-platform") === "darwin" && !root.hasAttribute("data-fullscreen")) return 28;
+    } catch {
+      /* ignore */
+    }
+    return 0;
+  }
+
+  function clampPosition(x, y, width, height) {
+    const margin = 12;
+    const minTop = captionInset() + margin;
+    const vw = window.innerWidth || 1200;
+    const vh = window.innerHeight || 800;
+    const maxLeft = Math.max(margin, vw - width - margin);
+    const maxTop = Math.max(minTop, vh - height - margin);
+    return {
+      left: Math.round(Math.max(margin, Math.min(x, maxLeft))),
+      top: Math.round(Math.max(minTop, Math.min(y, maxTop))),
+    };
+  }
+
+  function computeDefaultPosition(anchor, width, height) {
+    const margin = 12;
+    const vw = window.innerWidth || 1200;
+    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
+      return clampPosition(anchor.x, anchor.y + 6, width, height);
+    }
+    const minTop = captionInset() + margin;
+    const vh = window.innerHeight || 800;
+    const left = Math.round((vw - width) / 2);
+    const top = Math.max(minTop, Math.round((vh - height) / 2));
+    return clampPosition(left, top, width, height);
+  }
+
+  /**
+   * Non-modal floating settings panel:
+   * - no full-window backdrop, so the OS caption strip and the sidebar stay
+   *   interactive while settings are open;
+   * - draggable by its title bar, clamped below the window's caption strip;
+   * - Escape or the close button dismisses it; the Recent gear toggles it.
+   */
   function DialogOverlay(props) {
     const rail = shared.useRailState();
     const dialog = rail.dialog;
     const panelRef = React.useRef(null);
+    const dragRef = React.useRef(null);
     const [position, setPosition] = React.useState({ left: 0, top: 0 });
+    const positionRef = React.useRef(position);
+    positionRef.current = position;
+    const [dragging, setDragging] = React.useState(false);
 
     const anchorX = dialog.anchor ? dialog.anchor.x : null;
     const anchorY = dialog.anchor ? dialog.anchor.y : null;
+    const savedX = dialog.pos ? dialog.pos.x : null;
+    const savedY = dialog.pos ? dialog.pos.y : null;
 
     React.useLayoutEffect(() => {
       if (!dialog.open) return;
-      const clampPosition = () => {
-        const margin = 12;
-        const measured = panelRef.current ? panelRef.current.getBoundingClientRect() : null;
-        const width = measured && measured.width > 0 ? measured.width : 368;
-        const height = measured && measured.height > 0 ? measured.height : (dialog.tab === "project" ? 540 : 340);
-        const vw = window.innerWidth || 1200;
-        const vh = window.innerHeight || 800;
-        let left = anchorX !== null ? anchorX : Math.max(margin, (vw - width) / 2);
-        let top = anchorY !== null ? anchorY : Math.max(margin, Math.min(72, (vh - height) / 2));
-        left = Math.max(margin, Math.min(left, Math.max(margin, vw - width - margin)));
-        top = Math.max(margin, Math.min(top, Math.max(margin, vh - height - margin)));
-        setPosition((prev) => (prev.left === Math.round(left) && prev.top === Math.round(top)
-          ? prev
-          : { left: Math.round(left), top: Math.round(top) }));
+      const place = () => {
+        const el = panelRef.current;
+        const rect = el ? el.getBoundingClientRect() : null;
+        const width = rect && rect.width > 0 ? rect.width : 640;
+        const height = rect && rect.height > 0 ? rect.height : 560;
+        const next = savedX !== null && savedY !== null
+          ? clampPosition(savedX, savedY, width, height)
+          : computeDefaultPosition(
+            anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
+            width,
+            height,
+          );
+        setPosition((prev) => (prev.left === next.left && prev.top === next.top ? prev : next));
       };
-      clampPosition();
-      const raf = window.requestAnimationFrame(clampPosition);
-      window.addEventListener("resize", clampPosition);
+      place();
+      const raf = window.requestAnimationFrame(place);
+      window.addEventListener("resize", place);
       let observer = null;
       if (panelRef.current && typeof window.ResizeObserver === "function") {
-        observer = new window.ResizeObserver(clampPosition);
+        observer = new window.ResizeObserver(place);
         observer.observe(panelRef.current);
       }
       return () => {
         window.cancelAnimationFrame(raf);
-        window.removeEventListener("resize", clampPosition);
+        window.removeEventListener("resize", place);
         if (observer) observer.disconnect();
       };
-    }, [dialog.open, dialog.tab, anchorX, anchorY]);
+    }, [dialog.open, dialog.tab, anchorX, anchorY, savedX, savedY]);
 
     React.useEffect(() => {
       if (!dialog.open) return;
       shared.reportClient("dialog-open", {
         tab: dialog.tab,
         workspaceId: dialog.workspaceId || null,
-        anchor: anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
+        modeless: true,
       });
       const timer = window.setTimeout(() => {
         if (panelRef.current) panelRef.current.focus({ preventScroll: true });
       }, 0);
       return () => window.clearTimeout(timer);
-    }, [dialog.open, dialog.tab, dialog.workspaceId, anchorX, anchorY]);
+    }, [dialog.open]);
 
     React.useEffect(() => {
       if (!dialog.open) return;
@@ -3963,49 +4285,151 @@ function (ctx, shared, React) {
       return () => window.removeEventListener("keydown", onKeyDown, true);
     }, [dialog.open]);
 
+    // Release body user-select if the panel closes mid-drag.
+    React.useEffect(() => () => {
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    }, []);
+
     if (!dialog.open) return null;
 
+    const onDragStart = (event) => {
+      if (event.button !== 0) return;
+      if (event.target && typeof event.target.closest === "function" && event.target.closest("button")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const el = panelRef.current;
+      const rect = el ? el.getBoundingClientRect() : null;
+      const width = rect && rect.width > 0 ? rect.width : 640;
+      const height = rect && rect.height > 0 ? rect.height : 560;
+      dragRef.current = {
+        startX: event.clientX,
+        startY: event.clientY,
+        left: position.left,
+        top: position.top,
+        width,
+        height,
+      };
+      setDragging(true);
+      document.body.style.userSelect = "none";
+      document.body.style.cursor = "grabbing";
+
+      const onMove = (moveEvent) => {
+        const drag = dragRef.current;
+        if (!drag) return;
+        const dx = moveEvent.clientX - drag.startX;
+        const dy = moveEvent.clientY - drag.startY;
+        const next = clampPosition(drag.left + dx, drag.top + dy, drag.width, drag.height);
+        setPosition((prev) => (prev.left === next.left && prev.top === next.top ? prev : next));
+        positionRef.current = next;
+      };
+      const onEnd = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onEnd);
+        window.removeEventListener("pointercancel", onEnd);
+        document.body.style.userSelect = "";
+        document.body.style.cursor = "";
+        const wasDragging = Boolean(dragRef.current);
+        dragRef.current = null;
+        setDragging(false);
+        if (wasDragging) {
+          const current = positionRef.current;
+          shared.setDialogPos({ x: current.left, y: current.top });
+        }
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onEnd);
+      window.addEventListener("pointercancel", onEnd);
+    };
+
+    const resetPosition = () => {
+      const el = panelRef.current;
+      const rect = el ? el.getBoundingClientRect() : null;
+      const width = rect && rect.width > 0 ? rect.width : 640;
+      const height = rect && rect.height > 0 ? rect.height : 560;
+      const next = computeDefaultPosition(
+        anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
+        width,
+        height,
+      );
+      if (savedX !== null || savedY !== null) shared.setDialogPos(null);
+      positionRef.current = next;
+      setPosition(next);
+    };
+
+    const activeItem = NAV_ITEMS.find((item) => item.id === dialog.tab) || NAV_ITEMS[0];
+
     return h(
-      React.Fragment,
-      null,
-      h("div", {
-        className: "dbr-backdrop",
-        onPointerDown: (event) => {
-          if (event.target === event.currentTarget) shared.closeDialog();
-        },
-      }),
+      "div",
+      {
+        className: "dbr-dialog dbr-overlay-panel",
+        "data-dragging": dragging ? "true" : "false",
+        role: "dialog",
+        "aria-modal": "false",
+        "aria-label": shared.t("panel.title"),
+        tabIndex: -1,
+        ref: panelRef,
+        "data-dsh-plugin": "better-rail",
+        style: { left: `${position.left}px`, top: `${position.top}px` },
+      },
       h(
         "div",
         {
-          className: "dbr-dialog",
-          role: "dialog",
-          "aria-modal": "true",
-          "aria-label": shared.t("panel.title"),
-          tabIndex: -1,
-          ref: panelRef,
-          style: { left: `${position.left}px`, top: `${position.top}px` },
+          className: "dbr-titlebar",
+          onPointerDown: onDragStart,
+          onDoubleClick: (event) => {
+            if (event.target && typeof event.target.closest === "function" && event.target.closest("button")) return;
+            resetPosition();
+          },
+          title: shared.t("panel.dragHint"),
         },
+        h("span", { className: "dbr-titlebar-mark", "aria-hidden": "true" },
+          h(shared.IconGlyph, { name: "sliders-horizontal", size: 14, strokeWidth: 2 })),
+        h("span", { className: "dbr-titlebar-title" }, shared.t("panel.title")),
+        h("span", { className: "dbr-titlebar-spacer" }),
         h(
-          "div",
-          { className: "dbr-dialog-head" },
-          h(Tabs, { tab: dialog.tab, onChange: shared.setDialogTab }),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "dbr-close",
-              title: shared.t("close"),
-              "aria-label": shared.t("close"),
-              onClick: shared.closeDialog,
-            },
-            h(shared.IconGlyph, { name: "x", size: 14, strokeWidth: 2 }),
-          ),
+          "button",
+          {
+            type: "button",
+            className: "dbr-titlebar-btn",
+            title: shared.t("panel.resetPosition"),
+            onClick: resetPosition,
+          },
+          shared.t("panel.centerShort"),
         ),
         h(
+          "button",
+          {
+            type: "button",
+            className: "dbr-close",
+            title: shared.t("close"),
+            "aria-label": shared.t("close"),
+            onClick: shared.closeDialog,
+          },
+          h(shared.IconGlyph, { name: "x", size: 14, strokeWidth: 2 }),
+        ),
+      ),
+      h(
+        "div",
+        { className: "dbr-float-body" },
+        h(NavList, {
+          tab: dialog.tab,
+          onChange: (tab) => {
+            if (tab !== dialog.tab) shared.setDialogTab(tab);
+          },
+          footer: shared.t("panel.modelessHint"),
+        }),
+        h(
           "div",
-          { className: "dbr-body" },
+          { className: "dbr-pane dbr-pane-scroll" },
+          h(
+            "div",
+            { className: "dbr-pane-head" },
+            h("div", { className: "dbr-pane-title" }, shared.t(activeItem.labelKey)),
+            h("div", { className: "dbr-pane-desc" }, shared.t(activeItem.descKey)),
+          ),
           rail.error ? h("div", { className: "dbr-error" }, rail.error) : null,
-          h(SettingsBody, {
+          h(PaneContent, {
             tab: dialog.tab,
             useWorkspaces: props.useWorkspaces,
             workspaceId: dialog.workspaceId,

@@ -1,6 +1,6 @@
 {
   "name": "dsh-better-rail",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "A collapsible Recent section and customizable Lucide project icons for the DeepSeek Harness sidebar.",
   "type": "module",
   "main": "index.js",

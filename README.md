@@ -76,7 +76,9 @@ The local HTTP API is served under `/api/dsh-better-rail` (`/state`, `/health`, 
 ## Compatibility and limits
 
 - Requires DSH `>= 0.2.2-rc.1 <0.4.0-0` and uses the `sidebar.footer.action`, `settings.section`, `settings.section.icon`, `shell.overlay`, and workspace context-menu extension points.
-- Workspace-row icons are a DOM decoration because DSH exposes no workspace icon slot. The shipped workspace browser's folder cell and `dsh-better-workspace`'s `span.bw-row-icon` are supported; another plugin that draws workspace glyphs differently is left untouched.
+- Settings open in two shared layouts: **Settings → 侧栏增强** and a **modeless floating panel** from the Recent gear (or `图标与外观…` in a workspace's context menu). The floating panel has no full-window backdrop, so the OS window title bar and minimize/maximize/close buttons keep working and you can interact with the sidebar live. Drag its title bar to move it (double-click or `复位` resets position); `Esc`, `×`, or clicking the gear again closes it.
+- Workspace-row icons can be switched off globally with `projectIcon.enabled`. They are a DOM decoration because DSH exposes no workspace icon slot; on native rows the icon is mounted as a sibling of the folder cell so theme plugins that hide the folder cell (`dsh-claude-style`) do not hide it too. `dsh-better-workspace`'s `span.bw-row-icon` is supported as well.
+- Recent conversation titles default to `recent.textColor: null` (follow the theme) and can be overridden with any preset or hex color; the color is set inline so theme link rules cannot recolor them.
 - The Recent section is built from the client's session and workspace snapshots. Archived sessions, blank sessions, and subagent children are excluded. A session that belongs to no workspace still appears, without a project icon.
 - The section renders only in the expanded sidebar (wide mode), matching its footer seat.
 

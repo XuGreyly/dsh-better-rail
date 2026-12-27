@@ -13,6 +13,11 @@ function (ctx, shared, React) {
     "#94a3b8",
   ];
 
+  const NAV_ITEMS = [
+    { id: "project", icon: "palette", labelKey: "tab.project", descKey: "project.paneDesc" },
+    { id: "recent", icon: "clock", labelKey: "tab.recent", descKey: "recent.paneDesc" },
+  ];
+
   function Switch(props) {
     return h("button", {
       type: "button",
@@ -20,6 +25,7 @@ function (ctx, shared, React) {
       className: "dbr-switch",
       "aria-checked": props.checked ? "true" : "false",
       "aria-label": props.label,
+      disabled: Boolean(props.disabled),
       onClick: () => props.onChange(!props.checked),
     });
   }
@@ -27,8 +33,8 @@ function (ctx, shared, React) {
   function ToggleRow(props) {
     return h(
       "div",
-      { className: "dbr-control-row" },
-      h("span", { className: "dbr-control-label" }, props.label),
+      { className: "dbr-control-row", "data-disabled": props.disabled ? "true" : "false" },
+      h("span", { className: "dbr-control-label", title: props.title }, props.label),
       h(Switch, props),
     );
   }
@@ -42,7 +48,7 @@ function (ctx, shared, React) {
       ? (typeof props.format === "function" ? props.format(props.defaultValue) : String(props.defaultValue))
       : "";
     const reset = () => {
-      if (!hasDefault || !modified) return;
+      if (!hasDefault || !modified || props.disabled) return;
       props.onInput(props.defaultValue);
     };
     const title = hasDefault
@@ -81,10 +87,22 @@ function (ctx, shared, React) {
 
   function SliderNumberRow(props) {
     const value = Number(props.value);
+    const [draft, setDraft] = React.useState(String(value));
+    React.useEffect(() => { setDraft(String(value)); }, [value]);
     const clamp = (raw) => {
       const parsed = Number.parseInt(String(raw), 10);
       if (!Number.isFinite(parsed)) return value;
       return Math.min(props.max, Math.max(props.min, parsed));
+    };
+    const commit = () => {
+      const next = clamp(draft);
+      setDraft(String(next));
+      if (next !== value) props.onInput(next);
+    };
+    const hasDefault = typeof props.defaultValue === "number" && Number.isFinite(props.defaultValue);
+    const reset = () => {
+      if (props.disabled || !hasDefault) return;
+      if (value !== props.defaultValue) props.onInput(props.defaultValue);
     };
     return h(
       "div",
@@ -102,38 +120,134 @@ function (ctx, shared, React) {
           value,
           disabled: Boolean(props.disabled),
           onChange: (event) => props.onInput(clamp(event.target.value)),
+          onDoubleClick: reset,
         }),
         h("input", {
           type: "number",
           className: "dbr-num",
+          "data-modified": hasDefault && value !== props.defaultValue ? "true" : "false",
           min: props.min,
           max: props.max,
           step: props.step,
-          value,
+          value: draft,
           disabled: Boolean(props.disabled),
-          onChange: (event) => props.onInput(clamp(event.target.value)),
+          onChange: (event) => setDraft(event.target.value),
+          onBlur: commit,
+          onKeyDown: (event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          },
         }),
       ),
     );
   }
 
-  function Tabs(props) {
-    const tabs = [
-      { id: "project", label: shared.t("tab.project") },
-      { id: "recent", label: shared.t("tab.recent") },
-    ];
+  /** Section card with an optional header and right-side actions. */
+  function Card(props) {
     return h(
       "div",
-      { className: "dbr-tabs", role: "tablist" },
-      tabs.map((tab) => h("button", {
-        key: tab.id,
-        type: "button",
-        role: "tab",
-        className: "dbr-tab",
-        "data-active": props.tab === tab.id ? "true" : "false",
-        "aria-selected": props.tab === tab.id ? "true" : "false",
-        onClick: () => props.onChange(tab.id),
-      }, tab.label)),
+      { className: props.className ? `dbr-card ${props.className}` : "dbr-card" },
+      (props.title || props.actions) ? h(
+        "div",
+        { className: "dbr-card-head" },
+        props.title ? h("div", { className: "dbr-card-title" }, props.title) : null,
+        props.actions ? h("div", { className: "dbr-card-actions" }, props.actions) : null,
+      ) : null,
+      h("div", { className: "dbr-card-body" }, props.children),
+    );
+  }
+
+  /** Reusable swatch + native picker + hex row. Empty value means theme default. */
+  function ColorRow(props) {
+    const value = props.value || "";
+    const [draft, setDraft] = React.useState(value);
+    React.useEffect(() => { setDraft(value); }, [value]);
+    const applyHex = () => {
+      const raw = draft.trim();
+      if (!raw) {
+        props.onChange("");
+        return;
+      }
+      const normalized = shared.normalizeHexColor(raw.startsWith("#") ? raw : `#${raw}`);
+      if (normalized) props.onChange(normalized);
+      else setDraft(value);
+    };
+    return h(
+      "div",
+      { className: "dbr-color-field" },
+      h(
+        "div",
+        { className: "dbr-color-field-head" },
+        h("span", { className: "dbr-field-label" }, props.label),
+        value
+          ? h("span", { className: "dbr-color-chip", style: { backgroundColor: value } })
+          : h("span", { className: "dbr-color-chip dbr-color-chip-none" }),
+      ),
+      h(
+        "div",
+        { className: "dbr-color-row", role: "group", "aria-label": props.label },
+        h("button", {
+          type: "button",
+          className: "dbr-swatch dbr-swatch-none",
+          title: shared.t("recent.followTheme"),
+          "data-color": "",
+          "data-selected": value ? "false" : "true",
+          onClick: () => props.onChange(""),
+        }),
+        COLOR_PRESETS.map((preset) => h("button", {
+          key: preset,
+          type: "button",
+          className: "dbr-swatch",
+          style: { backgroundColor: preset },
+          title: preset,
+          "data-color": preset,
+          "data-selected": value === preset ? "true" : "false",
+          onClick: () => props.onChange(preset),
+        })),
+        h("input", {
+          type: "color",
+          className: "dbr-color-native",
+          title: shared.t("project.customColor"),
+          value: value || "#60a5fa",
+          onChange: (event) => props.onChange(event.target.value),
+        }),
+        h("input", {
+          type: "text",
+          className: "dbr-hex",
+          spellCheck: false,
+          maxLength: 7,
+          placeholder: "#60a5fa",
+          value: draft,
+          "aria-label": shared.t("project.hex"),
+          onChange: (event) => setDraft(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          },
+          onBlur: applyHex,
+        }),
+      ),
+    );
+  }
+
+  function NavList(props) {
+    return h(
+      "nav",
+      { className: "dbr-sidenav", "aria-label": shared.t("panel.title") },
+      NAV_ITEMS.map((item) => h(
+        "button",
+        {
+          key: item.id,
+          type: "button",
+          className: "dbr-nav-item",
+          "data-active": props.tab === item.id ? "true" : "false",
+          "aria-current": props.tab === item.id ? "page" : undefined,
+          onClick: () => props.onChange(item.id),
+        },
+        h(shared.IconGlyph, { name: item.icon, size: 15, strokeWidth: 2 }),
+        h("span", { className: "dbr-nav-label" }, shared.t(item.labelKey)),
+      )),
+      props.footer
+        ? h("div", { className: "dbr-sidenav-foot" }, props.footer)
+        : null,
     );
   }
 
@@ -142,10 +256,11 @@ function (ctx, shared, React) {
     return EMPTY_WORKSPACES;
   }
 
-  function ProjectTabBody(props) {
+  function ProjectPane(props) {
     const rail = shared.useRailState();
     const config = rail.config;
-    const useWorkspaces = props.hasWorkspaces ? props.useWorkspaces : noopUseWorkspaces;
+    const iconsEnabled = config.projectIcon.enabled !== false;
+    const useWorkspaces = typeof props.useWorkspaces === "function" ? props.useWorkspaces : noopUseWorkspaces;
     const workspaceState = useWorkspaces((value) => value);
     const list = (workspaceState && workspaceState.items) || [];
     const [selected, setSelected] = React.useState(props.workspaceId || null);
@@ -154,8 +269,6 @@ function (ctx, shared, React) {
     const [total, setTotal] = React.useState(0);
     const [loading, setLoading] = React.useState(false);
     const [error, setError] = React.useState(null);
-    const [hexDraft, setHexDraft] = React.useState("");
-    const [styleOpen, setStyleOpen] = React.useState(false);
     const querySeq = React.useRef(0);
 
     React.useEffect(() => {
@@ -163,19 +276,17 @@ function (ctx, shared, React) {
     }, [props.workspaceId]);
 
     React.useEffect(() => {
+      if (!iconsEnabled) return;
       if (selected && list.some((workspace) => workspace.workspaceId === selected)) return;
       setSelected(list.length > 0 ? list[0].workspaceId : null);
-    }, [list, selected]);
+    }, [list, selected, iconsEnabled]);
 
     const entry = selected ? config.projects[selected] || null : null;
     const iconName = selected ? shared.projectIconName(selected) : null;
     const color = entry && entry.color ? entry.color : "";
 
     React.useEffect(() => {
-      setHexDraft(entry && entry.color ? entry.color : "");
-    }, [selected, entry && entry.color]);
-
-    React.useEffect(() => {
+      if (!iconsEnabled) return;
       const seq = ++querySeq.current;
       let alive = true;
       setLoading(true);
@@ -203,7 +314,7 @@ function (ctx, shared, React) {
         alive = false;
         window.clearTimeout(timer);
       };
-    }, [query]);
+    }, [query, iconsEnabled]);
 
     function loadMore() {
       const seq = ++querySeq.current;
@@ -227,10 +338,28 @@ function (ctx, shared, React) {
       if (typeof props.onWorkspaceChange === "function") props.onWorkspaceChange(workspaceId);
     }
 
+    const masterCard = h(
+      Card,
+      null,
+      h(ToggleRow, {
+        label: shared.t("project.showWorkspaceIcons"),
+        checked: iconsEnabled,
+        onChange: (checked) => shared.setProjectIcon({ enabled: checked }),
+      }),
+      h("div", { className: "dbr-hint" }, shared.t("project.showWorkspaceIconsHint")),
+    );
+
+    if (!iconsEnabled) {
+      return h(
+        React.Fragment,
+        null,
+        masterCard,
+        h("div", { className: "dbr-note" }, shared.t("project.iconsOffNote")),
+      );
+    }
+
     const target = selected ? list.find((workspace) => workspace.workspaceId === selected) : null;
-    const iconSize = config.projectIcon.size;
     const strokeWidth = config.projectIcon.strokeWidth;
-    const iconsEnabled = config.projectIcon.enabled !== false;
 
     const targetBar = h(
       "div",
@@ -243,7 +372,7 @@ function (ctx, shared, React) {
           { className: "dbr-target-preview", style: color ? { color } : undefined },
           h(shared.IconGlyph, {
             name: iconName || "folder",
-            size: 20,
+            size: 18,
             strokeWidth,
             color: color || undefined,
           }),
@@ -270,70 +399,13 @@ function (ctx, shared, React) {
           type: "button",
           className: "dbr-btn-ghost",
           disabled: !selected || (!entry || (!entry.icon && !entry.color)),
+          title: shared.t("project.resetHint"),
           onClick: () => selected && shared.resetProject(selected),
         },
         h(shared.IconGlyph, { name: "rotate-ccw", size: 12, strokeWidth: 2 }),
         h("span", null, shared.t("project.reset")),
       ),
     );
-
-    const colorRow = selected ? h(
-      "div",
-      { className: "dbr-color-row", role: "group", "aria-label": shared.t("project.color") },
-      h("button", {
-        type: "button",
-        className: "dbr-swatch dbr-swatch-none",
-        title: shared.t("project.themeColor"),
-        "data-color": "",
-        "data-selected": color ? "false" : "true",
-        onClick: () => shared.setProject(selected, { color: null }),
-      }),
-      COLOR_PRESETS.map((preset) => h("button", {
-        key: preset,
-        type: "button",
-        className: "dbr-swatch",
-        style: { backgroundColor: preset },
-        title: preset,
-        "data-color": preset,
-        "data-selected": color === preset ? "true" : "false",
-        onClick: () => shared.setProject(selected, { color: preset }),
-      })),
-      h("input", {
-        type: "color",
-        className: "dbr-color-native",
-        title: shared.t("project.customColor"),
-        value: color || "#60a5fa",
-        onChange: (event) => shared.setProject(selected, { color: event.target.value }),
-      }),
-      h("input", {
-        type: "text",
-        className: "dbr-hex",
-        spellCheck: false,
-        maxLength: 7,
-        placeholder: "#60a5fa",
-        value: hexDraft,
-        "aria-label": shared.t("project.hex"),
-        onChange: (event) => setHexDraft(event.target.value),
-        onKeyDown: (event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        },
-        onBlur: () => {
-          const value = hexDraft.trim();
-          if (!value) {
-            shared.setProject(selected, { color: null });
-            return;
-          }
-          const normalized = value.startsWith("#") ? value : `#${value}`;
-          if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(normalized)) {
-            shared.setProject(selected, { color: normalized.length === 4
-              ? `#${normalized[1]}${normalized[1]}${normalized[2]}${normalized[2]}${normalized[3]}${normalized[3]}`
-              : normalized });
-          } else {
-            setHexDraft(color);
-          }
-        },
-      }),
-    ) : null;
 
     const searchWrap = h(
       "div",
@@ -347,6 +419,15 @@ function (ctx, shared, React) {
         onChange: (event) => setQuery(event.target.value),
         "aria-label": shared.t("project.search"),
       }),
+      query
+        ? h("button", {
+          type: "button",
+          className: "dbr-search-clear",
+          title: shared.t("project.clearSearch"),
+          "aria-label": shared.t("project.clearSearch"),
+          onClick: () => setQuery(""),
+        }, h(shared.IconGlyph, { name: "x", size: 12, strokeWidth: 2 }))
+        : null,
       h("span", { className: "dbr-search-count" }, loading ? "…" : String(total)),
     );
 
@@ -380,33 +461,41 @@ function (ctx, shared, React) {
       }, shared.t("project.loadMore", { shown: items.length, total })));
     }
 
-    const styleBox = h(
-      "div",
-      { className: "dbr-box", "data-collapsed": styleOpen ? "false" : "true" },
+    return h(
+      React.Fragment,
+      null,
+      masterCard,
       h(
-        "button",
-        {
-          type: "button",
-          className: "dbr-collapse-trigger",
-          "aria-expanded": styleOpen ? "true" : "false",
-          onClick: () => setStyleOpen((value) => !value),
-        },
-        h("span", null, shared.t("project.globalStyle")),
-        h(
-          "span",
-          { className: "dbr-collapse-chev", "aria-hidden": "true" },
-          h(shared.IconGlyph, { name: "chevron-right", size: 12, strokeWidth: 2 }),
-        ),
+        Card,
+        { title: shared.t("project.iconAndColor") },
+        targetBar,
+        selected
+          ? h(ColorRow, {
+            label: shared.t("project.color"),
+            value: color,
+            onChange: (next) => shared.setProject(selected, { color: next || null }),
+          })
+          : null,
       ),
       h(
-        "div",
-        { className: "dbr-collapse-body" },
+        Card,
+        { title: shared.t("project.pickIcon") },
+        error ? h("div", { className: "dbr-error" }, error) : null,
+        searchWrap,
+        selected
+          ? h("div", { className: "dbr-grid" }, cells)
+          : h("div", { className: "dbr-grid-empty" }, shared.t("project.none")),
+      ),
+      h(
+        Card,
+        { title: shared.t("project.globalStyleTitle") },
         h(SliderRow, {
           label: shared.t("project.size"),
           min: 10,
           max: 24,
           step: 1,
           value: config.projectIcon.size,
+          defaultValue: 16,
           format: (value) => `${value}px`,
           onInput: (value) => shared.setProjectIcon({ size: value }),
         }),
@@ -416,6 +505,7 @@ function (ctx, shared, React) {
           max: 3,
           step: 0.25,
           value: config.projectIcon.strokeWidth,
+          defaultValue: 2.25,
           format: (value) => Number(value).toFixed(2).replace(/\.00$/, ""),
           onInput: (value) => shared.setProjectIcon({ strokeWidth: value }),
         }),
@@ -427,42 +517,6 @@ function (ctx, shared, React) {
         h("div", { className: "dbr-hint" }, shared.t("project.unifyHint")),
       ),
     );
-
-    const toggleBox = h(
-      "div",
-      { className: "dbr-box" },
-      h(ToggleRow, {
-        label: shared.t("project.showWorkspaceIcons"),
-        checked: iconsEnabled,
-        onChange: (checked) => shared.setProjectIcon({ enabled: checked }),
-      }),
-      h("div", { className: "dbr-hint" }, shared.t("project.showWorkspaceIconsHint")),
-    );
-
-    return h(
-      React.Fragment,
-      null,
-      error ? h("div", { className: "dbr-error" }, error) : null,
-      toggleBox,
-      iconsEnabled
-        ? h(
-          React.Fragment,
-          null,
-          targetBar,
-          colorRow,
-          selected ? h(React.Fragment, null, searchWrap, h("div", { className: "dbr-grid" }, cells)) : null,
-          styleBox,
-        )
-        : null,
-    );
-  }
-
-  function ProjectTab(props) {
-    const hasWorkspaces = typeof props.useWorkspaces === "function";
-    return h(ProjectTabBody, Object.assign({}, props, {
-      key: hasWorkspaces ? "ws" : "no-ws",
-      hasWorkspaces,
-    }));
   }
 
   /** Live preview of one Recent row plus a multi-color swatch strip. */
@@ -509,16 +563,14 @@ function (ctx, shared, React) {
     );
   }
 
-  /** One-click tone presets (standard / soft / mono / vivid). */
-  function PresetPills() {
-    const rail = shared.useRailState();
-    const rc = rail.config.recent;
+  function PresetPills(props) {
+    const rc = props.recent;
     const defaults = shared.RECENT_ICON_DEFAULTS;
     const sat = typeof rc.iconSaturation === "number" ? rc.iconSaturation : defaults.iconSaturation;
     const bri = typeof rc.iconBrightness === "number" ? rc.iconBrightness : defaults.iconBrightness;
     return h(
       "div",
-      { className: "dbr-preset-row", role: "group" },
+      { className: "dbr-preset-row", role: "group", "aria-label": shared.t("recent.presetsLabel") },
       shared.RECENT_TONE_PRESETS.map((preset) => {
         const active = shared.approxEqual(rc.iconOpacity, preset.iconOpacity)
           && shared.approxEqual(sat, preset.iconSaturation)
@@ -548,75 +600,7 @@ function (ctx, shared, React) {
     );
   }
 
-  /** Color for the Recent conversation titles; empty means follow the theme. */
-  function RecentColorControl() {
-    const rail = shared.useRailState();
-    const rc = rail.config.recent;
-    const value = rc.textColor || "";
-    const [draft, setDraft] = React.useState(value);
-    React.useEffect(() => setDraft(value), [value]);
-    const applyHex = () => {
-      const raw = draft.trim();
-      if (!raw) {
-        shared.setRecent({ textColor: null });
-        return;
-      }
-      const normalized = shared.normalizeHexColor(raw.startsWith("#") ? raw : `#${raw}`);
-      if (normalized) shared.setRecent({ textColor: normalized });
-      else setDraft(value);
-    };
-    return h(
-      "div",
-      { className: "dbr-box" },
-      h("div", { className: "dbr-section-title" }, shared.t("recent.colorTitle")),
-      h(
-        "div",
-        { className: "dbr-color-row", role: "group", "aria-label": shared.t("recent.color") },
-        h("button", {
-          type: "button",
-          className: "dbr-swatch dbr-swatch-none",
-          title: shared.t("recent.followTheme"),
-          "data-color": "",
-          "data-selected": value ? "false" : "true",
-          onClick: () => shared.setRecent({ textColor: null }),
-        }),
-        COLOR_PRESETS.map((preset) => h("button", {
-          key: preset,
-          type: "button",
-          className: "dbr-swatch",
-          style: { backgroundColor: preset },
-          title: preset,
-          "data-color": preset,
-          "data-selected": value === preset ? "true" : "false",
-          onClick: () => shared.setRecent({ textColor: preset }),
-        })),
-        h("input", {
-          type: "color",
-          className: "dbr-color-native",
-          title: shared.t("recent.customColor"),
-          value: value || "#60a5fa",
-          onChange: (event) => shared.setRecent({ textColor: event.target.value }),
-        }),
-        h("input", {
-          type: "text",
-          className: "dbr-hex",
-          spellCheck: false,
-          maxLength: 7,
-          placeholder: "#60a5fa",
-          value: draft,
-          "aria-label": shared.t("recent.hex"),
-          onChange: (event) => setDraft(event.target.value),
-          onKeyDown: (event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          },
-          onBlur: applyHex,
-        }),
-      ),
-      h("div", { className: "dbr-hint" }, shared.t("recent.colorHint")),
-    );
-  }
-
-  function RecentTab() {
+  function RecentPane() {
     const rail = shared.useRailState();
     const config = rail.config;
     const rc = config.recent;
@@ -624,13 +608,18 @@ function (ctx, shared, React) {
     const appearanceModified = ["iconSize", "iconStrokeWidth", "iconOpacity", "iconSaturation", "iconBrightness"]
       .some((key) => !shared.approxEqual(rc[key], defaults[key]));
     const percent = (value) => `${Math.round(Number(value) * 100)}%`;
+
     return h(
       React.Fragment,
       null,
       h(
-        "div",
-        { className: "dbr-box" },
-        h("div", { className: "dbr-section-title" }, shared.t("recent.settingsTitle")),
+        Card,
+        { title: shared.t("recent.previewTitle"), className: "dbr-card-preview" },
+        h(IconPreview, { recent: rc, config }),
+      ),
+      h(
+        Card,
+        { title: shared.t("recent.settingsTitle") },
         h(ToggleRow, {
           label: shared.t("recent.enabled"),
           checked: rc.enabled !== false,
@@ -642,19 +631,26 @@ function (ctx, shared, React) {
           max: 100,
           step: 1,
           value: rc.limit,
+          defaultValue: 50,
           onInput: (value) => shared.setRecent({ limit: value }),
         }),
         h("div", { className: "dbr-hint" }, shared.t("recent.limitHint")),
       ),
-      h(RecentColorControl, null),
       h(
-        "div",
-        { className: "dbr-box" },
-        h(
-          "div",
-          { className: "dbr-box-head" },
-          h("div", { className: "dbr-section-title" }, shared.t("recent.appearanceTitle")),
-          h(
+        Card,
+        { title: shared.t("recent.colorTitle") },
+        h(ColorRow, {
+          label: shared.t("recent.color"),
+          value: rc.textColor || "",
+          onChange: (next) => shared.setRecent({ textColor: next || null }),
+        }),
+        h("div", { className: "dbr-hint" }, shared.t("recent.colorHint")),
+      ),
+      h(
+        Card,
+        {
+          title: shared.t("recent.appearanceTitle"),
+          actions: h(
             "button",
             {
               type: "button",
@@ -666,7 +662,7 @@ function (ctx, shared, React) {
             h(shared.IconGlyph, { name: "rotate-ccw", size: 12, strokeWidth: 2 }),
             h("span", null, shared.t("recent.resetAppearance")),
           ),
-        ),
+        },
         h(ToggleRow, {
           label: shared.t("recent.showIcon"),
           checked: rc.showIcon === true,
@@ -676,8 +672,9 @@ function (ctx, shared, React) {
         h(
           "div",
           { className: "dbr-icon-subrows", "data-hidden": rc.showIcon === true ? "false" : "true" },
-          h(IconPreview, { recent: rc, config }),
-          h(PresetPills, null),
+          h("div", { className: "dbr-field-label" }, shared.t("recent.presetsLabel")),
+          h(PresetPills, { recent: rc }),
+          h("div", { className: "dbr-divider" }),
           h(SliderRow, {
             label: shared.t("recent.saturation"),
             min: 0,
@@ -736,10 +733,10 @@ function (ctx, shared, React) {
     );
   }
 
-  function SettingsBody(props) {
+  function PaneContent(props) {
     return props.tab === "recent"
-      ? h(RecentTab, null)
-      : h(ProjectTab, {
+      ? h(RecentPane, null)
+      : h(ProjectPane, {
         useWorkspaces: props.useWorkspaces,
         workspaceId: props.workspaceId,
         onWorkspaceChange: props.onWorkspaceChange,
@@ -751,7 +748,8 @@ function (ctx, shared, React) {
     const [tab, setTab] = React.useState("project");
     React.useEffect(() => {
       shared.reportClient("settings-render", { tab });
-    }, []);
+    }, [tab]);
+    const activeItem = NAV_ITEMS.find((item) => item.id === tab) || NAV_ITEMS[0];
     return h(
       "div",
       { className: "dbr-page" },
@@ -761,13 +759,27 @@ function (ctx, shared, React) {
         h("h2", { className: "dbr-page-title" }, shared.t("panel.title")),
         h("p", { className: "dbr-page-subtitle" }, shared.t("panel.subtitle")),
         rail.error ? h("div", { className: "dbr-error" }, rail.error) : null,
-        h(Tabs, { tab, onChange: setTab }),
-        h(SettingsBody, {
-          tab,
-          useWorkspaces: props.useWorkspaces,
-          workspaceId: null,
-          onWorkspaceChange: null,
-        }),
+        h(
+          "div",
+          { className: "dbr-shell dbr-shell-embedded" },
+          h(NavList, { tab, onChange: setTab }),
+          h(
+            "div",
+            { className: "dbr-pane" },
+            h(
+              "div",
+              { className: "dbr-pane-head" },
+              h("div", { className: "dbr-pane-title" }, shared.t(activeItem.labelKey)),
+              h("div", { className: "dbr-pane-desc" }, shared.t(activeItem.descKey)),
+            ),
+            h(PaneContent, {
+              tab,
+              useWorkspaces: props.useWorkspaces,
+              workspaceId: null,
+              onWorkspaceChange: null,
+            }),
+          ),
+        ),
       ),
     );
   }
@@ -780,59 +792,117 @@ function (ctx, shared, React) {
     });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* floating modeless panel                                             */
+  /* ------------------------------------------------------------------ */
+
+  function captionInset() {
+    try {
+      const root = document.documentElement;
+      if (root.hasAttribute("data-windows-titlebar") && !root.hasAttribute("data-fullscreen")) {
+        const raw = root.style.getPropertyValue("--dsh-windows-titlebar-height")
+          || window.getComputedStyle(root).getPropertyValue("--dsh-windows-titlebar-height");
+        const parsed = Number.parseFloat(raw);
+        return (Number.isFinite(parsed) && parsed > 0 ? parsed : 32);
+      }
+      if (root.getAttribute("data-platform") === "darwin" && !root.hasAttribute("data-fullscreen")) return 28;
+    } catch {
+      /* ignore */
+    }
+    return 0;
+  }
+
+  function clampPosition(x, y, width, height) {
+    const margin = 12;
+    const minTop = captionInset() + margin;
+    const vw = window.innerWidth || 1200;
+    const vh = window.innerHeight || 800;
+    const maxLeft = Math.max(margin, vw - width - margin);
+    const maxTop = Math.max(minTop, vh - height - margin);
+    return {
+      left: Math.round(Math.max(margin, Math.min(x, maxLeft))),
+      top: Math.round(Math.max(minTop, Math.min(y, maxTop))),
+    };
+  }
+
+  function computeDefaultPosition(anchor, width, height) {
+    const margin = 12;
+    const vw = window.innerWidth || 1200;
+    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
+      return clampPosition(anchor.x, anchor.y + 6, width, height);
+    }
+    const minTop = captionInset() + margin;
+    const vh = window.innerHeight || 800;
+    const left = Math.round((vw - width) / 2);
+    const top = Math.max(minTop, Math.round((vh - height) / 2));
+    return clampPosition(left, top, width, height);
+  }
+
+  /**
+   * Non-modal floating settings panel:
+   * - no full-window backdrop, so the OS caption strip and the sidebar stay
+   *   interactive while settings are open;
+   * - draggable by its title bar, clamped below the window's caption strip;
+   * - Escape or the close button dismisses it; the Recent gear toggles it.
+   */
   function DialogOverlay(props) {
     const rail = shared.useRailState();
     const dialog = rail.dialog;
     const panelRef = React.useRef(null);
+    const dragRef = React.useRef(null);
     const [position, setPosition] = React.useState({ left: 0, top: 0 });
+    const positionRef = React.useRef(position);
+    positionRef.current = position;
+    const [dragging, setDragging] = React.useState(false);
 
     const anchorX = dialog.anchor ? dialog.anchor.x : null;
     const anchorY = dialog.anchor ? dialog.anchor.y : null;
+    const savedX = dialog.pos ? dialog.pos.x : null;
+    const savedY = dialog.pos ? dialog.pos.y : null;
 
     React.useLayoutEffect(() => {
       if (!dialog.open) return;
-      const clampPosition = () => {
-        const margin = 12;
-        const measured = panelRef.current ? panelRef.current.getBoundingClientRect() : null;
-        const width = measured && measured.width > 0 ? measured.width : 368;
-        const height = measured && measured.height > 0 ? measured.height : (dialog.tab === "project" ? 540 : 340);
-        const vw = window.innerWidth || 1200;
-        const vh = window.innerHeight || 800;
-        let left = anchorX !== null ? anchorX : Math.max(margin, (vw - width) / 2);
-        let top = anchorY !== null ? anchorY : Math.max(margin, Math.min(72, (vh - height) / 2));
-        left = Math.max(margin, Math.min(left, Math.max(margin, vw - width - margin)));
-        top = Math.max(margin, Math.min(top, Math.max(margin, vh - height - margin)));
-        setPosition((prev) => (prev.left === Math.round(left) && prev.top === Math.round(top)
-          ? prev
-          : { left: Math.round(left), top: Math.round(top) }));
+      const place = () => {
+        const el = panelRef.current;
+        const rect = el ? el.getBoundingClientRect() : null;
+        const width = rect && rect.width > 0 ? rect.width : 640;
+        const height = rect && rect.height > 0 ? rect.height : 560;
+        const next = savedX !== null && savedY !== null
+          ? clampPosition(savedX, savedY, width, height)
+          : computeDefaultPosition(
+            anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
+            width,
+            height,
+          );
+        setPosition((prev) => (prev.left === next.left && prev.top === next.top ? prev : next));
       };
-      clampPosition();
-      const raf = window.requestAnimationFrame(clampPosition);
-      window.addEventListener("resize", clampPosition);
+      place();
+      const raf = window.requestAnimationFrame(place);
+      window.addEventListener("resize", place);
       let observer = null;
       if (panelRef.current && typeof window.ResizeObserver === "function") {
-        observer = new window.ResizeObserver(clampPosition);
+        observer = new window.ResizeObserver(place);
         observer.observe(panelRef.current);
       }
       return () => {
         window.cancelAnimationFrame(raf);
-        window.removeEventListener("resize", clampPosition);
+        window.removeEventListener("resize", place);
         if (observer) observer.disconnect();
       };
-    }, [dialog.open, dialog.tab, anchorX, anchorY]);
+    }, [dialog.open, dialog.tab, anchorX, anchorY, savedX, savedY]);
 
     React.useEffect(() => {
       if (!dialog.open) return;
       shared.reportClient("dialog-open", {
         tab: dialog.tab,
         workspaceId: dialog.workspaceId || null,
-        anchor: anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
+        modeless: true,
       });
       const timer = window.setTimeout(() => {
         if (panelRef.current) panelRef.current.focus({ preventScroll: true });
       }, 0);
       return () => window.clearTimeout(timer);
-    }, [dialog.open, dialog.tab, dialog.workspaceId, anchorX, anchorY]);
+    }, [dialog.open]);
 
     React.useEffect(() => {
       if (!dialog.open) return;
@@ -847,49 +917,151 @@ function (ctx, shared, React) {
       return () => window.removeEventListener("keydown", onKeyDown, true);
     }, [dialog.open]);
 
+    // Release body user-select if the panel closes mid-drag.
+    React.useEffect(() => () => {
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    }, []);
+
     if (!dialog.open) return null;
 
+    const onDragStart = (event) => {
+      if (event.button !== 0) return;
+      if (event.target && typeof event.target.closest === "function" && event.target.closest("button")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const el = panelRef.current;
+      const rect = el ? el.getBoundingClientRect() : null;
+      const width = rect && rect.width > 0 ? rect.width : 640;
+      const height = rect && rect.height > 0 ? rect.height : 560;
+      dragRef.current = {
+        startX: event.clientX,
+        startY: event.clientY,
+        left: position.left,
+        top: position.top,
+        width,
+        height,
+      };
+      setDragging(true);
+      document.body.style.userSelect = "none";
+      document.body.style.cursor = "grabbing";
+
+      const onMove = (moveEvent) => {
+        const drag = dragRef.current;
+        if (!drag) return;
+        const dx = moveEvent.clientX - drag.startX;
+        const dy = moveEvent.clientY - drag.startY;
+        const next = clampPosition(drag.left + dx, drag.top + dy, drag.width, drag.height);
+        setPosition((prev) => (prev.left === next.left && prev.top === next.top ? prev : next));
+        positionRef.current = next;
+      };
+      const onEnd = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onEnd);
+        window.removeEventListener("pointercancel", onEnd);
+        document.body.style.userSelect = "";
+        document.body.style.cursor = "";
+        const wasDragging = Boolean(dragRef.current);
+        dragRef.current = null;
+        setDragging(false);
+        if (wasDragging) {
+          const current = positionRef.current;
+          shared.setDialogPos({ x: current.left, y: current.top });
+        }
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onEnd);
+      window.addEventListener("pointercancel", onEnd);
+    };
+
+    const resetPosition = () => {
+      const el = panelRef.current;
+      const rect = el ? el.getBoundingClientRect() : null;
+      const width = rect && rect.width > 0 ? rect.width : 640;
+      const height = rect && rect.height > 0 ? rect.height : 560;
+      const next = computeDefaultPosition(
+        anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null,
+        width,
+        height,
+      );
+      if (savedX !== null || savedY !== null) shared.setDialogPos(null);
+      positionRef.current = next;
+      setPosition(next);
+    };
+
+    const activeItem = NAV_ITEMS.find((item) => item.id === dialog.tab) || NAV_ITEMS[0];
+
     return h(
-      React.Fragment,
-      null,
-      h("div", {
-        className: "dbr-backdrop",
-        onPointerDown: (event) => {
-          if (event.target === event.currentTarget) shared.closeDialog();
-        },
-      }),
+      "div",
+      {
+        className: "dbr-dialog dbr-overlay-panel",
+        "data-dragging": dragging ? "true" : "false",
+        role: "dialog",
+        "aria-modal": "false",
+        "aria-label": shared.t("panel.title"),
+        tabIndex: -1,
+        ref: panelRef,
+        "data-dsh-plugin": "better-rail",
+        style: { left: `${position.left}px`, top: `${position.top}px` },
+      },
       h(
         "div",
         {
-          className: "dbr-dialog",
-          role: "dialog",
-          "aria-modal": "true",
-          "aria-label": shared.t("panel.title"),
-          tabIndex: -1,
-          ref: panelRef,
-          style: { left: `${position.left}px`, top: `${position.top}px` },
+          className: "dbr-titlebar",
+          onPointerDown: onDragStart,
+          onDoubleClick: (event) => {
+            if (event.target && typeof event.target.closest === "function" && event.target.closest("button")) return;
+            resetPosition();
+          },
+          title: shared.t("panel.dragHint"),
         },
+        h("span", { className: "dbr-titlebar-mark", "aria-hidden": "true" },
+          h(shared.IconGlyph, { name: "sliders-horizontal", size: 14, strokeWidth: 2 })),
+        h("span", { className: "dbr-titlebar-title" }, shared.t("panel.title")),
+        h("span", { className: "dbr-titlebar-spacer" }),
         h(
-          "div",
-          { className: "dbr-dialog-head" },
-          h(Tabs, { tab: dialog.tab, onChange: shared.setDialogTab }),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "dbr-close",
-              title: shared.t("close"),
-              "aria-label": shared.t("close"),
-              onClick: shared.closeDialog,
-            },
-            h(shared.IconGlyph, { name: "x", size: 14, strokeWidth: 2 }),
-          ),
+          "button",
+          {
+            type: "button",
+            className: "dbr-titlebar-btn",
+            title: shared.t("panel.resetPosition"),
+            onClick: resetPosition,
+          },
+          shared.t("panel.centerShort"),
         ),
         h(
+          "button",
+          {
+            type: "button",
+            className: "dbr-close",
+            title: shared.t("close"),
+            "aria-label": shared.t("close"),
+            onClick: shared.closeDialog,
+          },
+          h(shared.IconGlyph, { name: "x", size: 14, strokeWidth: 2 }),
+        ),
+      ),
+      h(
+        "div",
+        { className: "dbr-float-body" },
+        h(NavList, {
+          tab: dialog.tab,
+          onChange: (tab) => {
+            if (tab !== dialog.tab) shared.setDialogTab(tab);
+          },
+          footer: shared.t("panel.modelessHint"),
+        }),
+        h(
           "div",
-          { className: "dbr-body" },
+          { className: "dbr-pane dbr-pane-scroll" },
+          h(
+            "div",
+            { className: "dbr-pane-head" },
+            h("div", { className: "dbr-pane-title" }, shared.t(activeItem.labelKey)),
+            h("div", { className: "dbr-pane-desc" }, shared.t(activeItem.descKey)),
+          ),
           rail.error ? h("div", { className: "dbr-error" }, rail.error) : null,
-          h(SettingsBody, {
+          h(PaneContent, {
             tab: dialog.tab,
             useWorkspaces: props.useWorkspaces,
             workspaceId: dialog.workspaceId,

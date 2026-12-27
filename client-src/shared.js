@@ -657,8 +657,19 @@ function openDialog(tab, workspaceId, anchor) {
       anchor: anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)
         ? { x: anchor.x, y: anchor.y }
         : null,
+      pos: null,
     },
   });
+}
+
+/** Gear button behavior: clicking it again closes the panel it opened. */
+function toggleDialog(tab, workspaceId, anchor) {
+  const nextTab = tab === "recent" ? "recent" : "project";
+  if (state.dialog.open && state.dialog.tab === nextTab) {
+    closeDialog();
+    return;
+  }
+  openDialog(nextTab, workspaceId, anchor);
 }
 
 function closeDialog() {
@@ -667,11 +678,18 @@ function closeDialog() {
 }
 
 function setDialogTab(tab) {
-  setState({ dialog: { ...state.dialog, tab: tab === "recent" ? "recent" : "project" } });
+  setState({ dialog: { ...state.dialog, tab: tab === "recent" ? "recent" : "project", pos: null } });
 }
 
 function setDialogWorkspace(workspaceId) {
   setState({ dialog: { ...state.dialog, workspaceId: workspaceId || null } });
+}
+
+function setDialogPos(pos) {
+  const next = pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)
+    ? { x: Math.round(pos.x), y: Math.round(pos.y) }
+    : null;
+  setState({ dialog: { ...state.dialog, pos: next } });
 }
 
 /* recent derivation */
@@ -878,9 +896,11 @@ return {
   projectIconName,
   projectColor,
   openDialog,
+  toggleDialog,
   closeDialog,
   setDialogTab,
   setDialogWorkspace,
+  setDialogPos,
   buildRecentRows,
   computeSlice,
   formatRelativeTime,
