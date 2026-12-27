@@ -10,6 +10,12 @@
     "recent.enabled": "启用「最近」栏",
     "recent.limit": "显示条数",
     "recent.limitHint": "超过 20 条时先显示 20 条，点击「显示更多」逐步展开。",
+    "recent.colorTitle": "对话文字颜色",
+    "recent.color": "对话文字颜色",
+    "recent.followTheme": "跟随主题",
+    "recent.customColor": "自定义颜色",
+    "recent.hex": "十六进制颜色",
+    "recent.colorHint": "默认跟随主题文字颜色；选一个预设或自定义颜色可覆盖「最近」栏的对话标题颜色。",
     "recent.showIcon": "显示对话图标",
     "recent.showIconHint": "在「最近」栏每行显示所属项目图标（工作区内的会话行不显示）。",
     "recent.appearanceTitle": "对话图标外观",
@@ -52,6 +58,8 @@
     "project.stroke": "描边宽度",
     "project.unify": "统一替换默认项目图标",
     "project.unifyHint": "开启后，未单独设置图标的工作区也显示默认的 folder 图标。",
+    "project.showWorkspaceIcons": "显示工作区图标",
+    "project.showWorkspaceIconsHint": "关闭后侧栏工作区行保持原生样式，不替换为 Lucide 图标。",
     "close": "关闭"
   },
   "en": {
@@ -65,6 +73,12 @@
     "recent.enabled": "Show the Recent section",
     "recent.limit": "Max items",
     "recent.limitHint": "Above 20, the list starts with 20 rows and reveals more on demand.",
+    "recent.colorTitle": "Conversation text color",
+    "recent.color": "Conversation text color",
+    "recent.followTheme": "Follow the theme",
+    "recent.customColor": "Custom color",
+    "recent.hex": "Hex color",
+    "recent.colorHint": "Follows the theme's text color by default; pick a preset or a custom color to override the Recent titles.",
     "recent.showIcon": "Show conversation icons",
     "recent.showIconHint": "Show each conversation's project icon in the Recent list (workspace session rows stay plain).",
     "recent.appearanceTitle": "Conversation icons",
@@ -107,6 +121,8 @@
     "project.stroke": "Stroke width",
     "project.unify": "Unify default project icons",
     "project.unifyHint": "Workspaces without their own icon also show the default folder icon.",
+    "project.showWorkspaceIcons": "Show workspace icons",
+    "project.showWorkspaceIconsHint": "When off, workspace rows keep their native look instead of showing Lucide icons.",
     "close": "Close"
   }
 }

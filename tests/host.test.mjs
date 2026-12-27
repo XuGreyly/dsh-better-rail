@@ -34,7 +34,7 @@ describe('configuration', () => {
     assert.deepEqual(defaultConfig(), {
       version: 1,
       projects: {},
-      projectIcon: { size: 16, strokeWidth: 2.25, replaceDefaultIcon: true, defaultIcon: 'folder' },
+      projectIcon: { enabled: true, size: 16, strokeWidth: 2.25, replaceDefaultIcon: true, defaultIcon: 'folder' },
       workspaces: { collapsed: false },
       recent: {
         enabled: true,
@@ -46,6 +46,7 @@ describe('configuration', () => {
         iconBrightness: 1,
         iconSize: 10,
         iconStrokeWidth: 2.75,
+        textColor: null,
       },
     });
   });
@@ -58,7 +59,7 @@ describe('configuration', () => {
         'ws-3': { icon: '', color: 'red' },
         '': { icon: 'folder' },
       },
-      projectIcon: { size: 99, strokeWidth: 0, replaceDefaultIcon: false, defaultIcon: 'FOLDER' },
+      projectIcon: { enabled: false, size: 99, strokeWidth: 0, replaceDefaultIcon: false, defaultIcon: 'FOLDER' },
       workspaces: { collapsed: true },
       recent: {
         limit: 0,
@@ -68,6 +69,7 @@ describe('configuration', () => {
         iconSize: 100,
         iconStrokeWidth: 9,
         showIcon: true,
+        textColor: '#ABC',
       },
     });
     assert.deepEqual(config.projects, {
@@ -78,6 +80,7 @@ describe('configuration', () => {
     assert.equal(config.projectIcon.strokeWidth, 0.75);
     assert.equal(config.projectIcon.replaceDefaultIcon, false);
     assert.equal(config.projectIcon.defaultIcon, 'folder');
+    assert.equal(config.projectIcon.enabled, false);
     assert.equal(config.workspaces.collapsed, true);
     assert.equal(config.recent.limit, 1);
     assert.equal(config.recent.iconOpacity, 1);
@@ -86,6 +89,7 @@ describe('configuration', () => {
     assert.equal(config.recent.iconSize, 20);
     assert.equal(config.recent.iconStrokeWidth, 3);
     assert.equal(config.recent.showIcon, true);
+    assert.equal(config.recent.textColor, '#aabbcc');
   });
 
   it('merges a single-project patch and clears empty entries', () => {

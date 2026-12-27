@@ -135,10 +135,17 @@ describe('client shared pure logic', () => {
     assert.equal(defaults.iconSize, 10);
     assert.equal(defaults.iconStrokeWidth, 2.75);
     assert.equal(defaults.iconOpacity, 0.6);
+    assert.equal(defaults.textColor, null);
+    assert.equal(shared.defaultConfig().projectIcon.enabled, true);
 
-    const normalized = shared.normalizeConfig({ recent: { iconSaturation: 5, iconBrightness: 0.1 } });
+    const normalized = shared.normalizeConfig({
+      projectIcon: { enabled: false },
+      recent: { iconSaturation: 5, iconBrightness: 0.1, textColor: '#ABC' },
+    });
     assert.equal(normalized.recent.iconSaturation, 2);
     assert.equal(normalized.recent.iconBrightness, 0.2);
+    assert.equal(normalized.recent.textColor, '#aabbcc');
+    assert.equal(normalized.projectIcon.enabled, false);
 
     assert.deepEqual(shared.RECENT_TONE_PRESETS.map((preset) => preset.id), ['default', 'soft', 'mono', 'vivid']);
     assert.deepEqual(shared.RECENT_ICON_DEFAULTS, {

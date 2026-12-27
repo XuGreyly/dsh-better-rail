@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 — 2026-12-27
+
+- **Workspace icon switch.** New `projectIcon.enabled` (default true) turns the workspace-row Lucide icons on or off from the Project icons tab; off restores the host's native workspace rows (the theme still decides how those look).
+- **Recent text color.** New `recent.textColor` (hex, default null = follow the theme) with preset swatches, a native picker, and a hex field in the Recent settings. The color is applied as an inline style on each Recent row, so a theme's global anchor color (`dsh-claude-style` restyles `a`) no longer overrides it.
 ## 0.2.1 — 2026-12-27
 
 Workspace-row icons now stay visible alongside theme plugins that hide the host's native folder cell.

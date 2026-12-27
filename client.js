@@ -1125,6 +1125,12 @@ return `
     "recent.enabled": "启用「最近」栏",
     "recent.limit": "显示条数",
     "recent.limitHint": "超过 20 条时先显示 20 条，点击「显示更多」逐步展开。",
+    "recent.colorTitle": "对话文字颜色",
+    "recent.color": "对话文字颜色",
+    "recent.followTheme": "跟随主题",
+    "recent.customColor": "自定义颜色",
+    "recent.hex": "十六进制颜色",
+    "recent.colorHint": "默认跟随主题文字颜色；选一个预设或自定义颜色可覆盖「最近」栏的对话标题颜色。",
     "recent.showIcon": "显示对话图标",
     "recent.showIconHint": "在「最近」栏每行显示所属项目图标（工作区内的会话行不显示）。",
     "recent.appearanceTitle": "对话图标外观",
@@ -1167,6 +1173,8 @@ return `
     "project.stroke": "描边宽度",
     "project.unify": "统一替换默认项目图标",
     "project.unifyHint": "开启后，未单独设置图标的工作区也显示默认的 folder 图标。",
+    "project.showWorkspaceIcons": "显示工作区图标",
+    "project.showWorkspaceIconsHint": "关闭后侧栏工作区行保持原生样式，不替换为 Lucide 图标。",
     "close": "关闭"
   },
   "en": {
@@ -1180,6 +1188,12 @@ return `
     "recent.enabled": "Show the Recent section",
     "recent.limit": "Max items",
     "recent.limitHint": "Above 20, the list starts with 20 rows and reveals more on demand.",
+    "recent.colorTitle": "Conversation text color",
+    "recent.color": "Conversation text color",
+    "recent.followTheme": "Follow the theme",
+    "recent.customColor": "Custom color",
+    "recent.hex": "Hex color",
+    "recent.colorHint": "Follows the theme's text color by default; pick a preset or a custom color to override the Recent titles.",
     "recent.showIcon": "Show conversation icons",
     "recent.showIconHint": "Show each conversation's project icon in the Recent list (workspace session rows stay plain).",
     "recent.appearanceTitle": "Conversation icons",
@@ -1222,6 +1236,8 @@ return `
     "project.stroke": "Stroke width",
     "project.unify": "Unify default project icons",
     "project.unifyHint": "Workspaces without their own icon also show the default folder icon.",
+    "project.showWorkspaceIcons": "Show workspace icons",
+    "project.showWorkspaceIconsHint": "When off, workspace rows keep their native look instead of showing Lucide icons.",
     "close": "Close"
   }
 };
@@ -1316,6 +1332,7 @@ function defaultConfig() {
     version: 1,
     projects: {},
     projectIcon: {
+      enabled: true,
       size: 16,
       strokeWidth: 2.25,
       replaceDefaultIcon: true,
@@ -1334,6 +1351,7 @@ function defaultConfig() {
       iconBrightness: 1,
       iconSize: 10,
       iconStrokeWidth: 2.75,
+      textColor: null,
     },
   };
 }
@@ -1393,6 +1411,7 @@ function normalizeConfig(raw) {
 
   const rawIcon = raw.projectIcon && typeof raw.projectIcon === "object" ? raw.projectIcon : {};
   const projectIcon = {
+    enabled: typeof rawIcon.enabled === "boolean" ? rawIcon.enabled : base.projectIcon.enabled,
     size: clampNumber(rawIcon.size, 10, 24, base.projectIcon.size, 1),
     strokeWidth: clampNumber(rawIcon.strokeWidth, 0.75, 3, base.projectIcon.strokeWidth, 0.25),
     replaceDefaultIcon:
@@ -1424,6 +1443,7 @@ function normalizeConfig(raw) {
       base.recent.iconStrokeWidth,
       0.25,
     ),
+    textColor: normalizeHexColor(rawRecent.textColor) || null,
   };
 
   return { version: 1, projects, projectIcon, workspaces, recent };
@@ -2078,6 +2098,7 @@ return {
   collectPreviewSamples,
   defaultConfig,
   normalizeConfig,
+  normalizeHexColor,
   getState,
   setState,
   subscribe,
@@ -2291,6 +2312,10 @@ function (ctx, shared, React) {
   function paintAll() {
     const rail = shared.getState();
     if (!rail.loaded) return;
+    if (!rail.config.projectIcon || rail.config.projectIcon.enabled === false) {
+      clearAll();
+      return;
+    }
     const rows = document.querySelectorAll('[role="treeitem"][data-row-key^="workspace:"]');
     for (const row of rows) {
       try {
@@ -2299,6 +2324,11 @@ function (ctx, shared, React) {
         console.warn("[dsh-better-rail] workspace icon paint failed", error);
       }
     }
+  }
+
+  function clearAll() {
+    for (const node of document.querySelectorAll(`.${ICON_CLASS}`)) node.remove();
+    for (const host of document.querySelectorAll(`[${HOST_ATTR}], [${COLOR_ATTR}]`)) clearHost(host);
   }
 
   function install() {
@@ -2352,9 +2382,7 @@ function (ctx, shared, React) {
       } catch {
         /* already gone */
       }
-      const hosts = document.querySelectorAll(`[${HOST_ATTR}], [${COLOR_ATTR}]`);
-      for (const host of hosts) clearHost(host);
-      for (const node of document.querySelectorAll(`.${ICON_CLASS}`)) node.remove();
+      clearAll();
     };
   }
 
@@ -2663,6 +2691,10 @@ function (ctx, shared, React, ReactDOM) {
         href: "#",
         title: tooltip,
         "data-active": row.id === current ? "true" : "false",
+        style: {
+          color: config.recent.textColor || "var(--dsw-alias-label-primary)",
+          textDecoration: "none",
+        },
         onClick: (event) => {
           event.preventDefault();
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -3314,6 +3346,7 @@ function (ctx, shared, React) {
     const target = selected ? list.find((workspace) => workspace.workspaceId === selected) : null;
     const iconSize = config.projectIcon.size;
     const strokeWidth = config.projectIcon.strokeWidth;
+    const iconsEnabled = config.projectIcon.enabled !== false;
 
     const targetBar = h(
       "div",
@@ -3511,14 +3544,32 @@ function (ctx, shared, React) {
       ),
     );
 
+    const toggleBox = h(
+      "div",
+      { className: "dbr-box" },
+      h(ToggleRow, {
+        label: shared.t("project.showWorkspaceIcons"),
+        checked: iconsEnabled,
+        onChange: (checked) => shared.setProjectIcon({ enabled: checked }),
+      }),
+      h("div", { className: "dbr-hint" }, shared.t("project.showWorkspaceIconsHint")),
+    );
+
     return h(
       React.Fragment,
       null,
       error ? h("div", { className: "dbr-error" }, error) : null,
-      targetBar,
-      colorRow,
-      selected ? h(React.Fragment, null, searchWrap, h("div", { className: "dbr-grid" }, cells)) : null,
-      styleBox,
+      toggleBox,
+      iconsEnabled
+        ? h(
+          React.Fragment,
+          null,
+          targetBar,
+          colorRow,
+          selected ? h(React.Fragment, null, searchWrap, h("div", { className: "dbr-grid" }, cells)) : null,
+          styleBox,
+        )
+        : null,
     );
   }
 
@@ -3551,7 +3602,10 @@ function (ctx, shared, React) {
         "div",
         { className: "dbr-preview-row" },
         h("span", { className: "dbr-preview-icon" }, glyph(lead)),
-        h("span", { className: "dbr-preview-title" }, shared.t("recent.previewRow")),
+        h("span", {
+          className: "dbr-preview-title",
+          style: rc.textColor ? { color: rc.textColor } : undefined,
+        }, shared.t("recent.previewRow")),
         h("span", { className: "dbr-preview-time" }, "2m"),
       ),
       h(
@@ -3610,6 +3664,74 @@ function (ctx, shared, React) {
     );
   }
 
+  /** Color for the Recent conversation titles; empty means follow the theme. */
+  function RecentColorControl() {
+    const rail = shared.useRailState();
+    const rc = rail.config.recent;
+    const value = rc.textColor || "";
+    const [draft, setDraft] = React.useState(value);
+    React.useEffect(() => setDraft(value), [value]);
+    const applyHex = () => {
+      const raw = draft.trim();
+      if (!raw) {
+        shared.setRecent({ textColor: null });
+        return;
+      }
+      const normalized = shared.normalizeHexColor(raw.startsWith("#") ? raw : `#${raw}`);
+      if (normalized) shared.setRecent({ textColor: normalized });
+      else setDraft(value);
+    };
+    return h(
+      "div",
+      { className: "dbr-box" },
+      h("div", { className: "dbr-section-title" }, shared.t("recent.colorTitle")),
+      h(
+        "div",
+        { className: "dbr-color-row", role: "group", "aria-label": shared.t("recent.color") },
+        h("button", {
+          type: "button",
+          className: "dbr-swatch dbr-swatch-none",
+          title: shared.t("recent.followTheme"),
+          "data-color": "",
+          "data-selected": value ? "false" : "true",
+          onClick: () => shared.setRecent({ textColor: null }),
+        }),
+        COLOR_PRESETS.map((preset) => h("button", {
+          key: preset,
+          type: "button",
+          className: "dbr-swatch",
+          style: { backgroundColor: preset },
+          title: preset,
+          "data-color": preset,
+          "data-selected": value === preset ? "true" : "false",
+          onClick: () => shared.setRecent({ textColor: preset }),
+        })),
+        h("input", {
+          type: "color",
+          className: "dbr-color-native",
+          title: shared.t("recent.customColor"),
+          value: value || "#60a5fa",
+          onChange: (event) => shared.setRecent({ textColor: event.target.value }),
+        }),
+        h("input", {
+          type: "text",
+          className: "dbr-hex",
+          spellCheck: false,
+          maxLength: 7,
+          placeholder: "#60a5fa",
+          value: draft,
+          "aria-label": shared.t("recent.hex"),
+          onChange: (event) => setDraft(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          },
+          onBlur: applyHex,
+        }),
+      ),
+      h("div", { className: "dbr-hint" }, shared.t("recent.colorHint")),
+    );
+  }
+
   function RecentTab() {
     const rail = shared.useRailState();
     const config = rail.config;
@@ -3640,6 +3762,7 @@ function (ctx, shared, React) {
         }),
         h("div", { className: "dbr-hint" }, shared.t("recent.limitHint")),
       ),
+      h(RecentColorControl, null),
       h(
         "div",
         { className: "dbr-box" },

@@ -171,6 +171,10 @@ function (ctx, shared, React) {
   function paintAll() {
     const rail = shared.getState();
     if (!rail.loaded) return;
+    if (!rail.config.projectIcon || rail.config.projectIcon.enabled === false) {
+      clearAll();
+      return;
+    }
     const rows = document.querySelectorAll('[role="treeitem"][data-row-key^="workspace:"]');
     for (const row of rows) {
       try {
@@ -179,6 +183,11 @@ function (ctx, shared, React) {
         console.warn("[dsh-better-rail] workspace icon paint failed", error);
       }
     }
+  }
+
+  function clearAll() {
+    for (const node of document.querySelectorAll(`.${ICON_CLASS}`)) node.remove();
+    for (const host of document.querySelectorAll(`[${HOST_ATTR}], [${COLOR_ATTR}]`)) clearHost(host);
   }
 
   function install() {
@@ -232,9 +241,7 @@ function (ctx, shared, React) {
       } catch {
         /* already gone */
       }
-      const hosts = document.querySelectorAll(`[${HOST_ATTR}], [${COLOR_ATTR}]`);
-      for (const host of hosts) clearHost(host);
-      for (const node of document.querySelectorAll(`.${ICON_CLASS}`)) node.remove();
+      clearAll();
     };
   }
 

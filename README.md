@@ -47,6 +47,7 @@ The Host half stores configuration in `~/.dsh/dsh-better-rail/config.json` (or `
     "<workspaceId>": { "icon": "rocket", "color": "#3b82f6" }
   },
   "projectIcon": {
+    "enabled": true,
     "size": 16,
     "strokeWidth": 2.25,
     "replaceDefaultIcon": true,
@@ -64,7 +65,8 @@ The Host half stores configuration in `~/.dsh/dsh-better-rail/config.json` (or `
     "iconSaturation": 1,
     "iconBrightness": 1,
     "iconSize": 10,
-    "iconStrokeWidth": 2.75
+    "iconStrokeWidth": 2.75,
+    "textColor": null
   }
 }
 ```

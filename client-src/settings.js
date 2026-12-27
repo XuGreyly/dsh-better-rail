@@ -230,6 +230,7 @@ function (ctx, shared, React) {
     const target = selected ? list.find((workspace) => workspace.workspaceId === selected) : null;
     const iconSize = config.projectIcon.size;
     const strokeWidth = config.projectIcon.strokeWidth;
+    const iconsEnabled = config.projectIcon.enabled !== false;
 
     const targetBar = h(
       "div",
@@ -427,14 +428,32 @@ function (ctx, shared, React) {
       ),
     );
 
+    const toggleBox = h(
+      "div",
+      { className: "dbr-box" },
+      h(ToggleRow, {
+        label: shared.t("project.showWorkspaceIcons"),
+        checked: iconsEnabled,
+        onChange: (checked) => shared.setProjectIcon({ enabled: checked }),
+      }),
+      h("div", { className: "dbr-hint" }, shared.t("project.showWorkspaceIconsHint")),
+    );
+
     return h(
       React.Fragment,
       null,
       error ? h("div", { className: "dbr-error" }, error) : null,
-      targetBar,
-      colorRow,
-      selected ? h(React.Fragment, null, searchWrap, h("div", { className: "dbr-grid" }, cells)) : null,
-      styleBox,
+      toggleBox,
+      iconsEnabled
+        ? h(
+          React.Fragment,
+          null,
+          targetBar,
+          colorRow,
+          selected ? h(React.Fragment, null, searchWrap, h("div", { className: "dbr-grid" }, cells)) : null,
+          styleBox,
+        )
+        : null,
     );
   }
 
@@ -467,7 +486,10 @@ function (ctx, shared, React) {
         "div",
         { className: "dbr-preview-row" },
         h("span", { className: "dbr-preview-icon" }, glyph(lead)),
-        h("span", { className: "dbr-preview-title" }, shared.t("recent.previewRow")),
+        h("span", {
+          className: "dbr-preview-title",
+          style: rc.textColor ? { color: rc.textColor } : undefined,
+        }, shared.t("recent.previewRow")),
         h("span", { className: "dbr-preview-time" }, "2m"),
       ),
       h(
@@ -526,6 +548,74 @@ function (ctx, shared, React) {
     );
   }
 
+  /** Color for the Recent conversation titles; empty means follow the theme. */
+  function RecentColorControl() {
+    const rail = shared.useRailState();
+    const rc = rail.config.recent;
+    const value = rc.textColor || "";
+    const [draft, setDraft] = React.useState(value);
+    React.useEffect(() => setDraft(value), [value]);
+    const applyHex = () => {
+      const raw = draft.trim();
+      if (!raw) {
+        shared.setRecent({ textColor: null });
+        return;
+      }
+      const normalized = shared.normalizeHexColor(raw.startsWith("#") ? raw : `#${raw}`);
+      if (normalized) shared.setRecent({ textColor: normalized });
+      else setDraft(value);
+    };
+    return h(
+      "div",
+      { className: "dbr-box" },
+      h("div", { className: "dbr-section-title" }, shared.t("recent.colorTitle")),
+      h(
+        "div",
+        { className: "dbr-color-row", role: "group", "aria-label": shared.t("recent.color") },
+        h("button", {
+          type: "button",
+          className: "dbr-swatch dbr-swatch-none",
+          title: shared.t("recent.followTheme"),
+          "data-color": "",
+          "data-selected": value ? "false" : "true",
+          onClick: () => shared.setRecent({ textColor: null }),
+        }),
+        COLOR_PRESETS.map((preset) => h("button", {
+          key: preset,
+          type: "button",
+          className: "dbr-swatch",
+          style: { backgroundColor: preset },
+          title: preset,
+          "data-color": preset,
+          "data-selected": value === preset ? "true" : "false",
+          onClick: () => shared.setRecent({ textColor: preset }),
+        })),
+        h("input", {
+          type: "color",
+          className: "dbr-color-native",
+          title: shared.t("recent.customColor"),
+          value: value || "#60a5fa",
+          onChange: (event) => shared.setRecent({ textColor: event.target.value }),
+        }),
+        h("input", {
+          type: "text",
+          className: "dbr-hex",
+          spellCheck: false,
+          maxLength: 7,
+          placeholder: "#60a5fa",
+          value: draft,
+          "aria-label": shared.t("recent.hex"),
+          onChange: (event) => setDraft(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          },
+          onBlur: applyHex,
+        }),
+      ),
+      h("div", { className: "dbr-hint" }, shared.t("recent.colorHint")),
+    );
+  }
+
   function RecentTab() {
     const rail = shared.useRailState();
     const config = rail.config;
@@ -556,6 +646,7 @@ function (ctx, shared, React) {
         }),
         h("div", { className: "dbr-hint" }, shared.t("recent.limitHint")),
       ),
+      h(RecentColorControl, null),
       h(
         "div",
         { className: "dbr-box" },

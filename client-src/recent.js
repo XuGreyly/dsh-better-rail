@@ -77,6 +77,10 @@ function (ctx, shared, React, ReactDOM) {
         href: "#",
         title: tooltip,
         "data-active": row.id === current ? "true" : "false",
+        style: {
+          color: config.recent.textColor || "var(--dsw-alias-label-primary)",
+          textDecoration: "none",
+        },
         onClick: (event) => {
           event.preventDefault();
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

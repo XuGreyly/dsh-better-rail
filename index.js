@@ -64,6 +64,7 @@ export function defaultConfig() {
     version: CONFIG_VERSION,
     projects: {},
     projectIcon: {
+      enabled: true,
       size: 16,
       strokeWidth: 2.25,
       replaceDefaultIcon: true,
@@ -82,6 +83,7 @@ export function defaultConfig() {
       iconBrightness: 1,
       iconSize: 10,
       iconStrokeWidth: 2.75,
+      textColor: null,
     },
   };
 }
@@ -147,6 +149,10 @@ export function normalizeConfig(raw) {
 
   const rawProjectIcon = raw.projectIcon && typeof raw.projectIcon === 'object' ? raw.projectIcon : {};
   const projectIcon = {
+    enabled:
+      typeof rawProjectIcon.enabled === 'boolean'
+        ? rawProjectIcon.enabled
+        : base.projectIcon.enabled,
     size: clampNumber(rawProjectIcon.size, 10, 24, base.projectIcon.size, 1),
     strokeWidth: clampNumber(rawProjectIcon.strokeWidth, 0.75, 3, base.projectIcon.strokeWidth, 0.25),
     replaceDefaultIcon:
@@ -178,6 +184,7 @@ export function normalizeConfig(raw) {
       base.recent.iconStrokeWidth,
       0.25,
     ),
+    textColor: normalizeHexColor(rawRecent.textColor) || null,
   };
 
   return {
@@ -580,7 +587,7 @@ export function createService(options = {}) {
       const { config } = loadConfig(dataDir);
       return {
         plugin: 'dsh-better-rail',
-        version: '0.2.1',
+        version: '0.2.2',
         dataDir,
         totalIcons: catalog.count(),
         configuredProjects: Object.keys(config.projects).length,

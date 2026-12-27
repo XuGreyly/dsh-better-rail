@@ -87,6 +87,7 @@ function defaultConfig() {
     version: 1,
     projects: {},
     projectIcon: {
+      enabled: true,
       size: 16,
       strokeWidth: 2.25,
       replaceDefaultIcon: true,
@@ -105,6 +106,7 @@ function defaultConfig() {
       iconBrightness: 1,
       iconSize: 10,
       iconStrokeWidth: 2.75,
+      textColor: null,
     },
   };
 }
@@ -164,6 +166,7 @@ function normalizeConfig(raw) {
 
   const rawIcon = raw.projectIcon && typeof raw.projectIcon === "object" ? raw.projectIcon : {};
   const projectIcon = {
+    enabled: typeof rawIcon.enabled === "boolean" ? rawIcon.enabled : base.projectIcon.enabled,
     size: clampNumber(rawIcon.size, 10, 24, base.projectIcon.size, 1),
     strokeWidth: clampNumber(rawIcon.strokeWidth, 0.75, 3, base.projectIcon.strokeWidth, 0.25),
     replaceDefaultIcon:
@@ -195,6 +198,7 @@ function normalizeConfig(raw) {
       base.recent.iconStrokeWidth,
       0.25,
     ),
+    textColor: normalizeHexColor(rawRecent.textColor) || null,
   };
 
   return { version: 1, projects, projectIcon, workspaces, recent };
@@ -849,6 +853,7 @@ return {
   collectPreviewSamples,
   defaultConfig,
   normalizeConfig,
+  normalizeHexColor,
   getState,
   setState,
   subscribe,
