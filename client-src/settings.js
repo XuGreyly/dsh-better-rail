@@ -855,24 +855,42 @@ function (ctx, shared, React) {
     };
   }
 
-  function computeDefaultPosition(size, anchor) {
-    const width = size.width;
-    const height = size.height;
-    const sidebar = findSidebarRect();
-    if (sidebar) {
-      const top = captionInset() + 10;
-      return clampPosition(Math.round(sidebar.right + 8), top, width, height);
-    }
-    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
-      return clampPosition(Math.round(anchor.x + 8), Math.round(anchor.y), width, height);
-    }
+  /**
+   * Default placement: horizontally hug the sidebar's right edge; vertically
+   * align with the invocation point (`anchor.y`). When the invocation is low
+   * on the screen, shorten the panel height to fit the remaining space instead
+   * of pushing its top far above where the user clicked.
+   */
+  function computePlacement(preferredSize, anchor) {
     const margin = 12;
     const minTop = captionInset() + margin;
     const vw = window.innerWidth || 1200;
     const vh = window.innerHeight || 800;
-    const left = Math.round((vw - width) / 2);
-    const top = Math.max(minTop, Math.round((vh - height) / 2));
-    return clampPosition(left, top, width, height);
+    const sidebar = findSidebarRect();
+
+    let left = sidebar
+      ? Math.round(sidebar.right + 8)
+      : (anchor && Number.isFinite(anchor.x) ? Math.round(anchor.x + 8) : Math.round((vw - preferredSize.width) / 2));
+
+    let top = minTop;
+    let height = preferredSize.height;
+    if (anchor && Number.isFinite(anchor.y)) {
+      const desired = Math.max(minTop, Math.round(anchor.y));
+      const maxBottom = vh - margin;
+      if (maxBottom - desired >= MIN_PANEL_SIZE.height) {
+        top = desired;
+        height = Math.min(preferredSize.height, maxBottom - desired);
+      } else {
+        top = Math.max(minTop, Math.round(maxBottom - MIN_PANEL_SIZE.height));
+        height = Math.min(preferredSize.height, maxBottom - top);
+      }
+    } else if (sidebar) {
+      top = Math.min(minTop, Math.max(minTop, vh - height - margin));
+    }
+
+    const width = preferredSize.width;
+    const pos = clampPosition(left, top, width, height);
+    return { pos, size: { width, height } };
   }
 
   const DEFAULT_PANEL_SIZE = { width: 460, height: 560 };
@@ -910,10 +928,15 @@ function (ctx, shared, React) {
         const anchor = anchorX !== null && anchorY !== null ? { x: anchorX, y: anchorY } : null;
         const base = dialog.size || DEFAULT_PANEL_SIZE;
         const initLeft = Math.max(12, window.innerWidth - base.width - 12);
-        const nextSize = clampSize(base.width, base.height, initLeft);
-        const nextPos = dialog.pos
-          ? clampPosition(dialog.pos.x, dialog.pos.y, nextSize.width, nextSize.height)
-          : computeDefaultPosition(nextSize, anchor);
+        let nextSize = clampSize(base.width, base.height, initLeft);
+        let nextPos;
+        if (dialog.pos) {
+          nextPos = clampPosition(dialog.pos.x, dialog.pos.y, nextSize.width, nextSize.height);
+        } else {
+          const placed = computePlacement(nextSize, anchor);
+          nextPos = placed.pos;
+          nextSize = placed.size;
+        }
         sizeRef.current = nextSize;
         setSize(nextSize);
         positionRef.current = nextPos;
@@ -1067,9 +1090,12 @@ function (ctx, shared, React) {
     };
 
     const resetPosition = () => {
-      const next = computeDefaultPosition(sizeRef.current, null);
-      positionRef.current = next;
-      setPosition(next);
+      const curAnchor = dialog.anchor ? { x: dialog.anchor.x, y: dialog.anchor.y } : null;
+      const placed = computePlacement(sizeRef.current, curAnchor);
+      positionRef.current = placed.pos;
+      setPosition(placed.pos);
+      sizeRef.current = placed.size;
+      setSize(placed.size);
       shared.setDialogPos(null);
     };
 

@@ -430,8 +430,16 @@ async function loadState() {
 }
 
 let started = false;
+let lastPointer = null;
 function onFocus() {
   loadState();
+}
+function onTrackPointer(event) {
+  const x = Number(event && event.clientX);
+  const y = Number(event && event.clientY);
+  if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0)) {
+    lastPointer = { x, y, at: Date.now() };
+  }
 }
 function onVisibility() {
   if (document.visibilityState === "visible") loadState();
@@ -462,6 +470,8 @@ function start() {
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("error", onWindowError);
   window.addEventListener("unhandledrejection", onUnhandledRejection);
+  document.addEventListener("pointerdown", onTrackPointer, { capture: true, passive: true });
+  document.addEventListener("contextmenu", onTrackPointer, { capture: true, passive: true });
 }
 
 function stop() {
@@ -475,6 +485,9 @@ function stop() {
   document.removeEventListener("visibilitychange", onVisibility);
   window.removeEventListener("error", onWindowError);
   window.removeEventListener("unhandledrejection", onUnhandledRejection);
+  document.removeEventListener("pointerdown", onTrackPointer, true);
+  document.removeEventListener("contextmenu", onTrackPointer, true);
+  lastPointer = null;
   const style = document.getElementById("dbr-styles");
   if (style) style.remove();
 }
@@ -649,14 +662,19 @@ function projectColor(workspaceId) {
 
 function openDialog(tab, workspaceId, anchor) {
   const current = state.dialog;
+  let point = anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)
+    ? { x: anchor.x, y: anchor.y }
+    : null;
+  // Context-menu actions (`run()` has no event) align to the recent click.
+  if (!point && lastPointer && Date.now() - lastPointer.at < 4000) {
+    point = { x: lastPointer.x, y: lastPointer.y };
+  }
   setState({
     dialog: {
       open: true,
       tab: tab === "recent" ? "recent" : "project",
       workspaceId: typeof workspaceId === "string" && workspaceId ? workspaceId : current.workspaceId,
-      anchor: anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)
-        ? { x: anchor.x, y: anchor.y }
-        : null,
+      anchor: point,
       pos: null,
       size: current.size || null,
     },
